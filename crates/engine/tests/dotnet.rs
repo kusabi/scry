@@ -209,6 +209,10 @@ fn check(command: Command, bits: u32, what: &str) {
 
     // What is inside a struct inside an object lands where the program has it.
     engine.handle(Request::Class(ClassDo::AddType { class: hero.clone() })).unwrap();
+    match engine.handle(Request::Known) {
+        Ok(Reply::Known(known)) => assert!(known.types.iter().any(|t| t.name == shown.type_name), "{what}"),
+        other => panic!("{other:?}"),
+    }
     // The way from a name to an entry of the table.
     engine.handle(Request::Class(ClassDo::AddEntry { class: hero.clone(), field: "Score".into() })).unwrap();
 

@@ -40,8 +40,11 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
     attached && cls ? { type: "classDetails", class: cls } : null,
     500,
   );
+  const { data: known } = useAnswer("typeOfClass", attached && cls ? { type: "known" } : null);
   // Not that of the class before.
   const view = answer && cls && sameClass(answer.class, cls) ? answer : undefined;
+  /** The type of the table that was made from it, or has its name. */
+  const type = view && known?.types.find((t) => t.name === view.typeName);
   const named = shown?.member;
   const member = typeof named === "string" ? view && memberNamed(view, named) : named;
   const field =
@@ -72,6 +75,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
 
   const copy = (what: string) => act(navigator.clipboard.writeText(what));
   const addType = () => cls && act(ask({ type: "class", do: "addType", class: cls }));
+  const showType = () => type && goTo({ page: "objects", way: type.way ?? "", type: type.name });
   const address = field?.address ?? method?.address;
   const addField = () =>
     cls && field && act(ask({ type: "class", do: "addEntry", class: cls, field: field.name }));
@@ -93,7 +97,8 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
   useCommands(
     "metadata",
     [
-      { name: "Add class to types", disabled: !cls, run: addType },
+      { name: "Add class to types", disabled: !cls || !!type, run: addType },
+      { name: "Show type of class", disabled: !type, run: showType },
       { name: "Copy class name", disabled: !cls, run: () => cls && copy(cls.name) },
       { name: "Go back to last class", disabled: visited.length < 2, run: back },
       { name: "Add field to table", disabled: !field?.address, run: addField },
@@ -177,8 +182,8 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
                 Back
               </button>
             )}
-            <button type="button" disabled={!view} onClick={addType}>
-              Add to types
+            <button type="button" disabled={!view} onClick={type ? showType : addType}>
+              {type ? "Show type" : "Add to types"}
             </button>
           </div>
           <Problem text={problem} />

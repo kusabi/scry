@@ -77,8 +77,11 @@ pub struct ClassHit {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct ClassView {
     pub class: ClassName,
+    /// What `ClassDo::AddType` calls the type that it makes.
+    pub type_name: String,
     pub kind: String,
     /// What it is made from, the closest first.
     pub parents: Vec<ClassRef>,

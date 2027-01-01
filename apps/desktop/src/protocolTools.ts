@@ -491,7 +491,11 @@ member: string | null,
  */
 text: string | null, };
 
-export type ClassView = { class: ClassName, kind: string, 
+export type ClassView = { class: ClassName, 
+/**
+ * What `ClassDo::AddType` calls the type that it makes.
+ */
+typeName: string, kind: string, 
 /**
  * What it is made from, the closest first.
  */

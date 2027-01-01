@@ -5,7 +5,13 @@ import type { ClassesView, ClassHit } from "../protocol";
 import { Mark } from "./Mark";
 import { parts } from "./names";
 
-const MENU = ["Add class to types", "Copy class name", null, "Read classes again"];
+const MENU = [
+  "Add class to types",
+  "Show type of class",
+  "Copy class name",
+  null,
+  "Read classes again",
+];
 
 /** The classes that fit what is typed. */
 export function ClassList(props: {

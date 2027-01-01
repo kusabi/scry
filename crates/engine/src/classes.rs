@@ -225,6 +225,7 @@ fn details(session: &Session, class: &ClassName) -> Result<ClassView, String> {
     };
     Ok(ClassView {
         class: name_of(&all, index),
+        type_name: of.name.clone(),
         kind: of.kind.name().into(),
         parents: parents.collect(),
         interfaces: of.interfaces.iter().map(|i| reference(&all, i)).collect(),

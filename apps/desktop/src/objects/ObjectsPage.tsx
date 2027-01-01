@@ -81,7 +81,7 @@ export function ObjectsPage({ attached, act }: { attached: boolean; act: Act }) 
   useGoals((goal) => {
     if (goal.page !== "objects") return;
     setView("object");
-    visit({ way: goal.way, type: null });
+    visit({ way: goal.way, type: goal.type ?? null });
   });
   const saved = awaited === null ? undefined : known?.globals.find((g) => g.name === awaited);
   if (saved) {
