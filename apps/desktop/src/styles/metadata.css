@@ -1,0 +1,113 @@
+/* The page Metadata */
+.mark {
+  display: inline-block;
+  width: 16px;
+  border-radius: 4px;
+  background: var(--dim);
+  color: var(--sheet);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.mark.class {
+  background: var(--accent);
+}
+.mark.struct {
+  background: var(--good);
+}
+.mark.enum {
+  background: var(--changed);
+}
+.mark.interface {
+  background: var(--register);
+}
+.mark.delegate,
+.mark.property {
+  background: var(--number);
+}
+.find-class > input {
+  flex-basis: 100%;
+}
+.actions:empty {
+  display: none;
+}
+.class-head h2,
+.class-head small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.class-head button {
+  flex: none;
+}
+dl.made {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  flex: none;
+  gap: 2px 12px;
+  max-height: 25%;
+  margin: 0;
+  padding: 6px calc(var(--inset) + var(--pad));
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+dl.made dt,
+dl.facts dt {
+  color: var(--dim);
+}
+dl.made dd,
+dl.facts dd {
+  margin: 0;
+}
+dl.facts {
+  flex: none;
+  max-height: 40%;
+  margin: 0;
+  padding: 6px calc(var(--inset) + var(--pad));
+  overflow: auto;
+}
+dl.facts > div {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 8px;
+}
+dl.facts dd {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+p.signature {
+  flex: none;
+  margin: 0;
+  padding: 4px calc(var(--inset) + var(--pad));
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.list .item > .signature {
+  grid-column: 2 / -1;
+}
+.list .item.section-head {
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+}
+.list .item.section-head h3 {
+  margin: 0;
+}
+.collector {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px calc(var(--inset) + var(--pad));
+  border-top: 1px solid var(--line);
+}
+.collector > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.collector button {
+  flex: none;
+}

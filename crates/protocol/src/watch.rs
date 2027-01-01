@@ -71,6 +71,7 @@ impl Request {
                 | Request::Connections { .. }
                 | Request::Classes { .. }
                 | Request::ClassDetails { .. }
+                | Request::ClassUsers { .. }
                 | Request::TraceRows { .. }
                 | Request::Options
                 | Request::ChangedCode

@@ -8,6 +8,7 @@ import { MainWindow } from "./main/MainWindow";
 import { About } from "./popups/About";
 import { AddAddress } from "./popups/AddAddress";
 import { Detach } from "./popups/Changed";
+import { Collector } from "./popups/Collector";
 import { Commands } from "./popups/Commands";
 import { PointerPath } from "./popups/PointerPath";
 import { Processes } from "./popups/Processes";
@@ -44,6 +45,7 @@ function Window({ label }: { label: string }) {
   if (label === "question") return <Question />;
   if (label === "box") return <ScriptBox />;
   if (label === "recovery") return <Recovery />;
+  if (label === "collector") return <Collector />;
   if (label === "address") return <AddAddress />;
   if (label.startsWith("unsaved")) return <Unsaved quitting={label === "unsaved-exit"} />;
   if (label === "detach") return <Detach then="detach" />;

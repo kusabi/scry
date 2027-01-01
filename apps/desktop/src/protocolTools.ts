@@ -437,7 +437,7 @@ name: string,
  */
 generics: number, };
 
-export type ClassDo = { "do": "read" } | { "do": "addType", class: ClassName, } | { "do": "attachCollector", accepted: boolean, } | { "do": "detachCollector" } | { "do": "compile", class: ClassName, method: number, };
+export type ClassDo = { "do": "read" } | { "do": "addEntry", class: ClassName, field: string, } | { "do": "addType", class: ClassName, } | { "do": "attachCollector", accepted: boolean, } | { "do": "detachCollector" } | { "do": "compile", class: ClassName, method: number, };
 
 export type ClassesView = { 
 /**
@@ -491,7 +491,7 @@ export type ClassField = { name: string, kind: ClassRef,
 /**
  * The class that has it: this one, or one of its parents.
  */
-of: string, 
+of: string, owner: ClassName, 
 /**
  * From the start of each object, in hexadecimal.
  */
@@ -509,7 +509,11 @@ export type ClassProperty = { name: string, kind: string,
 /**
  * `get`, `set` or both.
  */
-access: string, };
+access: string, 
+/**
+ * What its code names.
+ */
+uses: Array<ClassUse>, };
 
 export type ClassMethod = { 
 /**

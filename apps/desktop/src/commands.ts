@@ -10,7 +10,7 @@ import { loadSettings, NONE, settings } from "./settings";
 
 /** The pages of the main window, one for each tool. */
 export type Page =
-  "table" | "code" | "breakpoints" | "scripts" | "pointers" | "functions" | "trace";
+  "table" | "code" | "breakpoints" | "scripts" | "pointers" | "functions" | "trace" | "metadata";
 
 export interface Command {
   name: string;

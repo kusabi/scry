@@ -21,6 +21,12 @@ pub struct ClassName {
 pub enum ClassDo {
     /// Reads them again. By itself that happens when the program loads more.
     Read,
+    /// Adds a static field to the table, as an entry with its name and type. It may be of a
+    /// parent of the class.
+    AddEntry {
+        class: ClassName,
+        field: String,
+    },
     /// Makes a type of the table from a class.
     AddType {
         class: ClassName,
@@ -98,6 +104,7 @@ pub struct ClassField {
     pub kind: ClassRef,
     /// The class that has it: this one, or one of its parents.
     pub of: String,
+    pub owner: ClassName,
     /// From the start of each object, in hexadecimal.
     pub offset: Option<String>,
     /// There is one for all: where it is, and how to write that in an entry.
@@ -115,6 +122,8 @@ pub struct ClassProperty {
     pub kind: String,
     /// `get`, `set` or both.
     pub access: String,
+    /// What its code names.
+    pub uses: Vec<ClassUse>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

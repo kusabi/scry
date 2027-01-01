@@ -8,6 +8,7 @@ import { closeWindow, openWindow, useOutdated, useStatus } from "../engine";
 import { FunctionsPage } from "../functions/FunctionsPage";
 import { pageOf, useGoals } from "../go";
 import { leave } from "../leaving";
+import { MetadataPage } from "../metadata/MetadataPage";
 import { PointersPage } from "../pointers/PointersPage";
 import type { Status } from "../protocol";
 import { ScriptsPage } from "../scripts/ScriptsPage";
@@ -47,6 +48,12 @@ const PAGES: { page: Page; name: string; keys: string; icon: string }[] = [
     icon: "M8 2v3M4 11V8h8v3M6 2h4v3H6zM2 11h4v3H2zm8 0h4v3h-4z",
   },
   { page: "trace", name: "trace", keys: "Ctrl+7", icon: "M3 3h6M5 6.5h7M5 10h5M3 13h8" },
+  {
+    page: "metadata",
+    name: "metadata",
+    keys: "Ctrl+8",
+    icon: "M8 2 2.5 5v6L8 14l5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6",
+  },
 ];
 
 export function MainWindow() {
@@ -201,6 +208,9 @@ export function MainWindow() {
           </PageOf>
           <PageOf page="trace" shown={page}>
             <TracePage attached={attached} act={act} />
+          </PageOf>
+          <PageOf page="metadata" shown={page}>
+            <MetadataPage key={status.process?.pid} status={status} act={act} />
           </PageOf>
         </>
       )}

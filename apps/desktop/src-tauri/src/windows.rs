@@ -30,6 +30,8 @@ pub enum Popup {
     Question,
     /// A script shows or asks something.
     Box,
+    /// Warns before code of Scry goes into the program.
+    Collector,
     /// Unsaved changes of a Scry that ended without warning.
     Recovery,
     /// Asks before changes to the table are lost, or a file is overwritten.
@@ -89,6 +91,7 @@ pub async fn open_window(app: AppHandle, popup: Popup) -> Result<(), String> {
         Popup::Settings => ("settings".into(), "Settings".into(), 660.0, 600.0),
         Popup::Question => ("question".into(), "Allow this Lua?".into(), 640.0, 520.0),
         Popup::Box => ("box".into(), "A script asks".into(), 440.0, 240.0),
+        Popup::Collector => ("collector".into(), "Collector".into(), 460.0, 250.0),
         Popup::Recovery => ("recovery".into(), "Unsaved changes".into(), 460.0, 210.0),
         Popup::Unsaved { quitting } => {
             let label = if quitting { "unsaved-exit" } else { "unsaved" };

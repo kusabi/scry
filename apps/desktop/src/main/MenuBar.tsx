@@ -65,6 +65,7 @@ const MENUS: { title: string; items: (string | null)[] }[] = [
       "Show pointers",
       "Show functions",
       "Show trace",
+      "Show metadata",
       null,
       "Show result in memory",
       "Show address in memory",

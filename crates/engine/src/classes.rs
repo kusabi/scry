@@ -1,14 +1,17 @@
 //! The classes that a program was built with, as clients see them.
 
-use crate::{Engine, process};
+use crate::table::step;
+use crate::{Engine, convert, process, scans};
 use scry_core::Memory;
 use scry_core::metadata::{Class, How, Metadata, Place, Shape, Type, Use, User};
+use scry_core::process::Process;
 use scry_core::value::{Style, ValueType};
 use scry_protocol::{
     Address, ClassDo, ClassField, ClassHit, ClassMethod, ClassName, ClassProperty, ClassRef, ClassUse, ClassView,
     ClassesView, Reply, Request,
 };
 use scry_session::{Action, ClassKey, Session};
+use scry_table::Place as Position;
 use std::sync::Arc;
 
 /// Rows of a search.
@@ -118,16 +121,41 @@ fn hits(all: &Metadata, text: &str, members: bool) -> (usize, Vec<ClassHit>) {
     (count, rows)
 }
 
-fn value(session: &Session, kind: &Type, at: u64) -> Option<String> {
-    let process = session.process.as_ref()?;
-    let pointer = ValueType::Pointer { size: process.pointer_size() };
-    let read = match kind.shape {
-        Shape::Number(number) => ValueType::number(number),
-        Shape::Object { .. } | Shape::Array(_) | Shape::Pointer | Shape::Text => pointer,
-        _ => return None,
-    };
+/// How a field of this type is read.
+fn read_as(process: &Process, kind: &Type) -> Option<ValueType> {
+    match kind.shape {
+        Shape::Number(number) => Some(ValueType::number(number)),
+        Shape::Object { .. } | Shape::Array(_) | Shape::Pointer | Shape::Text => {
+            Some(ValueType::Pointer { size: process.pointer_size() })
+        }
+        _ => None,
+    }
+}
+
+fn value(process: &Process, kind: &Type, at: u64) -> Option<String> {
+    let read = read_as(process, kind)?;
     let bytes = process.read_vec(at, read.size())?;
-    Some(read.format(&bytes, Style { signed: true, ..Style::default() }))
+    Some(read.format(&bytes, Style::default()))
+}
+
+fn add_entry(session: &mut Session, class: &ClassName, field: &str) -> Result<(), String> {
+    let (process, all) = (process(session)?, names(session)?);
+    let index = find(&all, class)?;
+    let levels = all.look(&*process, index);
+    let member = levels.iter().flat_map(|level| &level.fields).find(|m| m.field.name == field);
+    let member = member.ok_or_else(|| format!("{} has no field {field}", class.name))?;
+    let Place::Address(at) = member.place else {
+        return Err(format!("{field} has no address of its own"));
+    };
+    let read = read_as(&process, &member.kind).ok_or_else(|| format!("an entry cannot show a {}", member.kind.text))?;
+    let way = all.address_text(&*process, index, field, at).unwrap_or_else(|| format!("{at:X}"));
+    step(session, |session| {
+        let entry = scans::add(session, &way, &[], Position::Inside(None))?;
+        let mut change = session.entry_change(entry);
+        change.description = field.into();
+        convert::set_format(&mut change, convert::from_core(read, Style::default()), 0);
+        session.apply(Action::EditEntry { entry, change: Box::new(change) })
+    })
 }
 
 fn details(session: &Session, class: &ClassName) -> Result<ClassView, String> {
@@ -139,12 +167,16 @@ fn details(session: &Session, class: &ClassName) -> Result<ClassView, String> {
     let children = all.classes.iter().enumerate().filter(|(_, c)| c.parent.as_ref().and_then(class_of) == Some(index));
     let children = children.take(MOST).map(|(at, c)| ClassRef { text: c.name.clone(), class: Some(name_of(&all, at)) });
     let mut fields = Vec::new();
-    for level in all.look(&*process, index) {
+    // As `look` goes through them: this one, then what it is made from.
+    let mut owners = vec![index];
+    owners.extend(all.parents(index).into_iter().filter_map(|(_, class)| class));
+    for (depth, level) in all.look(&*process, index).into_iter().enumerate() {
         for member in &level.fields {
             let mut row = ClassField {
                 name: member.field.name.clone(),
                 kind: reference(&all, &member.kind),
                 of: level.class.name.clone(),
+                owner: name_of(&all, owners[depth]),
                 offset: None,
                 address: None,
                 way: None,
@@ -156,7 +188,7 @@ fn details(session: &Session, class: &ClassName) -> Result<ClassView, String> {
                 Place::Address(at) => {
                     row.address = Some(Address(at));
                     row.way = all.address_text(&*process, index, &member.field.name, at);
-                    row.value = value(session, &member.kind, at);
+                    row.value = value(&process, &member.kind, at);
                 }
                 Place::Constant => {
                     row.note = Some("constant".into());
@@ -177,6 +209,7 @@ fn details(session: &Session, class: &ClassName) -> Result<ClassView, String> {
             _ => "set",
         }
         .into(),
+        uses: uses(&all, &p.uses),
     };
     let method = |(at, m): (usize, &scry_core::metadata::Method)| {
         let args: Vec<String> = m.args.iter().map(|(kind, name)| format!("{} {name}", kind.text)).collect();
@@ -244,6 +277,7 @@ impl Engine {
                 };
                 match what {
                     ClassDo::Read => session.apply(Action::ReadMetadata)?,
+                    ClassDo::AddEntry { class, field } => add_entry(session, &class, &field)?,
                     ClassDo::AddType { class } => session.apply(Action::AddClass(key(class)))?,
                     ClassDo::AttachCollector { accepted } => {
                         may(session, accepted)?;
@@ -262,5 +296,40 @@ impl Engine {
             }
             _ => Err("that is not about classes".into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scry_core::metadata::mono;
+
+    #[path = "../../../../core/tests/made_up/mono.rs"]
+    #[allow(dead_code)]
+    mod made_up;
+
+    #[test]
+    fn a_static_field_becomes_an_entry() {
+        let engine = Engine::start_in(None);
+        let game = made_up::Game::new(None, true);
+        {
+            let mut session = engine.session();
+            session.apply(Action::Attach(std::process::id())).unwrap();
+            let process = process(&session).unwrap();
+            let found = mono::read(&*process, &game.modules, game.word, &Default::default()).unwrap();
+            session.metadata.found = Some(Arc::new(found));
+        }
+        let class = ClassName { file: "Assembly-CSharp".into(), name: "Game.Player".into(), generics: 0 };
+        let ask = |what| engine.handle(Request::Class(what));
+        let add = |field: &str| ask(ClassDo::AddEntry { class: class.clone(), field: field.into() });
+        add("gold").unwrap();
+        // One of a parent, and one that each object has for itself.
+        add("alive").unwrap();
+        assert!(add("hp").unwrap_err().contains("no address of its own"));
+        let mut session = engine.session();
+        let entries = session.table.all_entries();
+        let of = |n: usize| session.table.description(entries[n]);
+        assert_eq!((entries.len(), of(0), of(1)), (2, "gold".into(), "alive".into()));
+        assert_eq!(session.address(entries[0]), Ok(session.eval("Player.gold").unwrap()));
     }
 }

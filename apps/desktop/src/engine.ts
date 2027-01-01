@@ -25,7 +25,7 @@ export const readMemory = async (address: string, length: number) =>
 
 export type Popup =
   | { type: "processes" | "address" | "commands" | "about" | "settings" }
-  | { type: "question" | "box" | "recovery" }
+  | { type: "question" | "box" | "recovery" | "collector" }
   | { type: "code"; address: string }
   | { type: "values"; ids: number[] }
   | { type: "path"; id: number }
