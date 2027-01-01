@@ -1,0 +1,36 @@
+[package]
+name = "scry-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Starting the engine and talking to it. Library crates only need the types.
+client = ["dep:serde_json", "dep:windows"]
+# Writes the types for TypeScript: `just types`.
+types = ["dep:ts-rs"]
+
+[[example]]
+name = "types"
+required-features = ["types"]
+
+[[example]]
+name = "stop"
+required-features = ["client"]
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+thiserror.workspace = true
+ts-rs = { version = "12", optional = true }
+windows = { workspace = true, optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

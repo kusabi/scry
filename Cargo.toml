@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["apps/desktop/src-tauri", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+scry-core = { path = "crates/core" }
+scry-mcp = { path = "crates/mcp" }
+scry-protocol = { path = "crates/protocol" }
+scry-session = { path = "crates/session" }
+scry-table = { path = "crates/table" }
+scry-testbed = { path = "crates/testbed" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# The same version as Tauri uses, so that it is built once.
+windows = "0.62"
+
+# For the crates that talk to clients.
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+
+# Our crates are not optimised, to build fast, but for the one that scans.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.dev.package.scry-core]
+opt-level = 3
+
+# A scan is as fast as with full optimisation across crates, give or take, and a build takes seconds.
+[profile.release]
+incremental = true
+codegen-units = 256

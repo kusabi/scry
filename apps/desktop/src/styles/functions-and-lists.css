@@ -1,0 +1,92 @@
+/* Functions */
+.function {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px var(--pad) 3px;
+  background: var(--sheet);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  user-select: text;
+}
+label.switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Lists, as List.tsx draws them */
+.list {
+  position: relative;
+  outline: none;
+}
+.list .item {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: var(--columns, minmax(0, 1fr));
+  align-items: center;
+  border-radius: 6px;
+}
+.list .item > * {
+  padding: 0 var(--pad);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list .item > input.toggle {
+  padding: 0;
+}
+.list .item:hover {
+  background: var(--hover);
+}
+.list .item.selected {
+  background: var(--selected);
+}
+.code-stop.columns > .column {
+  flex: 1 1 0;
+}
+.fold {
+  display: inline-block;
+  width: 16px;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.good {
+  color: var(--good);
+}
+.fields .chosen {
+  align-content: center;
+  font-weight: 600;
+}
+.fields .control > label {
+  flex: 1;
+  min-width: 0;
+}
+textarea {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  user-select: text;
+}
+pre.preview {
+  margin: 0;
+  padding: 8px var(--pad);
+  border-radius: var(--round);
+  background: var(--soft);
+  overflow: auto;
+}

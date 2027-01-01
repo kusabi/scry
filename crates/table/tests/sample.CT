@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheatTable CheatEngineTableVersion="52">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>0</ID>
+      <Description>"Health"</Description>
+      <VariableType>Float</VariableType>
+      <Address>"sample.exe"+1A2B0</Address>
+      <Offsets>
+        <Offset>18</Offset>
+        <Offset>0</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>1</ID>
+      <Description>"Unlimited health &lt;on hit&gt;"</Description>
+      <Color>0000FF</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+aobscanmodule(hit,sample.exe,F3 0F 5C C1 F3 0F 11 43 18)
+alloc(newmem,$100,hit)
+label(back)
+registersymbol(hit)
+
+newmem:
+  cmp dword ptr [rbx+20],1
+  je short @f
+  subss xmm0,xmm1
+@@:
+  movss [rbx+18],xmm0
+  mov eax,(float)100
+  jmp back
+
+hit:
+  jmp newmem
+  nop 4
+back:
+
+[DISABLE]
+hit:
+  db F3 0F 5C C1 F3 0F 11 43 18
+
+unregistersymbol(hit)
+dealloc(newmem)
+</AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>2</ID>
+      <Description>"Items"</Description>
+      <GroupHeader>1</GroupHeader>
+      <CheatEntries>
+        <CheatEntry>
+          <ID>3</ID>
+          <Description>"Potions"</Description>
+          <DropDownList ReadOnly="1">0:None
+1:One
+</DropDownList>
+          <ShowAsSigned>0</ShowAsSigned>
+          <VariableType>4 Bytes</VariableType>
+          <Address>sample.exe+1A2C0</Address>
+        </CheatEntry>
+      </CheatEntries>
+    </CheatEntry>
+  </CheatEntries>
+  <UserdefinedSymbols/>
+  <Structures StructVersion="2">
+    <Structure Name="Player" AutoFill="0" AutoCreate="1" DefaultHex="0" AutoDestroy="0" DoNotSaveLocal="0" RLECompression="1" AutoCreateStructsize="4096">
+      <Elements>
+        <Element Offset="24" Vartype="Float" Bytesize="4" OffsetHex="00000018" Description="health" DisplayMethod="unsigned integer"/>
+      </Elements>
+    </Structure>
+  </Structures>
+  <Comments>Not known to us: kept as it is.</Comments>
+</CheatTable>

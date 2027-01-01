@@ -1,0 +1,87 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--back);
+  color: var(--text);
+  user-select: none;
+}
+h2 {
+  margin: 0;
+  font:
+    600 14px / 1.4 "Segoe UI Variable Display",
+    "Segoe UI",
+    sans-serif;
+}
+small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.dim {
+  color: var(--dim);
+}
+.gap {
+  flex: 1;
+}
+.mono,
+.row:not(.head) > :first-child,
+.found > :not(:last-child),
+.line,
+td.address {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.row,
+.found,
+td.address.pointer {
+  color: var(--pointer);
+}
+td.address.broken {
+  color: var(--bad);
+  opacity: 0.7;
+}
+.entry-editor {
+  overflow-y: auto;
+}
+.entry-editor .field {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.entry-editor .field > :nth-child(2):last-child {
+  grid-column: 2 / -1;
+}
+.entry-editor .where {
+  width: 17ch;
+  font-size: 12.5px;
+}
+.entry-editor .remove {
+  visibility: hidden;
+}
+.entry-editor .end {
+  justify-content: flex-end;
+  margin-top: auto;
+}
+.entry-editor hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+td.value {
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  margin: auto;
+  padding: 24px;
+  max-width: 320px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--dim);
+}
+.message {
+  color: var(--bad);
+  user-select: text;
+}

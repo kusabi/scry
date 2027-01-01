@@ -1,0 +1,127 @@
+.page,
+.code-view,
+section,
+.scan-form,
+.results,
+.addresses {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page[hidden] {
+  display: none;
+}
+.page > :not(main),
+main > section:nth-of-type(2) {
+  background: var(--sheet);
+}
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /* The columns come from Panes.tsx. */
+}
+.addresses {
+  outline: none;
+}
+.fields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  padding: 8px calc(var(--inset) + var(--pad)) 16px;
+}
+.actions {
+  flex: none;
+  padding: 12px calc(var(--inset) + var(--pad));
+  border-top: 1px solid var(--line);
+  background: var(--sheet);
+}
+.actions button {
+  min-height: 38px;
+}
+.control {
+  display: flex;
+  gap: 8px;
+}
+.control > .grow,
+.control > input {
+  flex: 1;
+  min-width: 0;
+}
+.control > .lead {
+  flex: none;
+  width: 84px;
+  padding: 0;
+}
+.scan-form button.danger {
+  background: var(--bad);
+  color: var(--on-accent);
+}
+/* On is filled, so that it cannot be taken for off. */
+.scan-form button[aria-pressed="true"],
+.fields button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.set-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--inset) 8px;
+}
+.set-value input {
+  flex: 1;
+  min-width: 0;
+}
+.advanced summary {
+  padding: 6px 0;
+}
+.advanced > fieldset {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.advanced span {
+  color: var(--dim);
+}
+.segments {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.segments > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--inset) var(--inset);
+  overflow: auto;
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background: var(--press) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--dim);
+}

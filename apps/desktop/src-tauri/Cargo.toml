@@ -1,0 +1,27 @@
+[package]
+name = "scry-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+# Of Scry only the protocol: a change to the engine must not build and restart the app.
+[dependencies]
+scry-protocol = { workspace = true, features = ["client"] }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+# For the dialogs that choose a file, and windows that a test does not show. Tauri uses the same crate already.
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+{
+  "files": {
+    "includes": [
+      "src/**",
+      "!src/protocol.ts",
+      "!src/protocolStatus.ts",
+      "!src/protocolCode.ts",
+      "!src/protocolTools.ts",
+      "test/**",
+      "*.ts",
+      "*.json",
+      "index.html"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "linter": {
+    "rules": {
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["KindSelect"] }
+        }
+      },
+      "suspicious": { "noAlert": "error" },
+      "style": { "noDescendingSpecificity": "off" }
+    }
+  }
+}

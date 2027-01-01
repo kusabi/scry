@@ -1,0 +1,11 @@
+[package]
+name = "scry-table"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive", "alloc"] }
+
+# Not the strict ones of the crates that talk to clients.
+[lints]

@@ -1,0 +1,204 @@
+/* Lines to drag, easier to hit than to see. Between panes one only shows when needed. */
+.divider {
+  position: relative;
+  z-index: 1;
+  border-radius: 1px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  transition: background 0.12s;
+}
+.divider::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+.divider.across {
+  flex: none;
+  height: 1px;
+  cursor: row-resize;
+  background: var(--line);
+}
+.divider.across::after {
+  inset: -4px 0;
+}
+.divider.across:is(:hover, :active, :focus-visible) {
+  background: var(--accent);
+}
+.heading .divider {
+  position: absolute;
+  inset: 7px 0 7px auto;
+  width: 1px;
+  background: var(--line);
+}
+.divider:is(:hover, :active, :focus-visible) {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Tables. Rows get their columns from Headings.tsx. */
+.row,
+tr {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  border-radius: 6px;
+}
+.row > span,
+td {
+  padding: 0 var(--pad);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row.head,
+thead tr {
+  height: 28px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.row.head {
+  flex: none;
+  padding: 0 var(--inset);
+  overflow: hidden;
+}
+.results .scroll,
+.row.head {
+  scrollbar-gutter: stable;
+}
+.row > .heading,
+th {
+  position: relative;
+  align-content: center;
+  height: 100%;
+  padding: 0 var(--pad);
+  overflow: visible;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+table,
+thead,
+tbody {
+  display: block;
+}
+thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--sheet);
+}
+tbody tr {
+  height: var(--row-height);
+}
+td > input:not([type="checkbox"]),
+td > select {
+  min-height: 22px;
+  margin-left: -8px;
+  padding: 0 7px;
+}
+td.description .dim {
+  opacity: 0.6;
+}
+/* Groups inside groups: each level is another step in. */
+td.description {
+  --guides-from: calc(var(--pad) + 3px);
+  /* All of the row high, so that the lines of the rows meet. */
+  align-self: stretch;
+  align-content: center;
+  padding-left: calc(var(--pad) + var(--depth, 0) * var(--indent));
+  /* A thin line down each level, so that the eye can follow what is in what. */
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--guide) 0 1px,
+    transparent 1px var(--indent)
+  );
+  background-repeat: no-repeat;
+  background-position: var(--guides-from) 0;
+  background-size: calc(var(--depth, 0) * var(--indent)) 100%;
+}
+/* The line that holds the chosen row and those beside it, or what is in it. */
+tr.family td.description {
+  background-image:
+    linear-gradient(var(--accent), var(--accent)),
+    repeating-linear-gradient(to right, var(--guide) 0 1px, transparent 1px var(--indent));
+  background-position:
+    calc(var(--guides-from) + var(--lit) * var(--indent)) 0,
+    var(--guides-from) 0;
+  background-size:
+    2px 100%,
+    calc(var(--depth, 0) * var(--indent)) 100%;
+}
+tr.group td.description {
+  font-weight: 600;
+}
+/* The row that what is dragged would be dropped on. */
+tbody tr.drop-into {
+  background: var(--press);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Only some of a group is on. */
+td > input[type="checkbox"]:indeterminate {
+  background: var(--accent);
+  opacity: 0.55;
+}
+td > input[type="checkbox"]:indeterminate::after {
+  translate: 5.5px;
+}
+/* A plain address that may mean nothing now. */
+/* A switch: the value is frozen for as long as it is on. */
+td > input[type="checkbox"],
+input.toggle[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: var(--press);
+  transition: background 0.12s;
+}
+td > input[type="checkbox"]::after,
+input.toggle[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 11px;
+  border-radius: 50%;
+  background: light-dark(#ffffff, #e9e7f0);
+  box-shadow: var(--shadow);
+  transition: translate 0.12s;
+}
+td > input[type="checkbox"]:checked,
+input.toggle[type="checkbox"]:checked {
+  background: var(--accent);
+}
+td > input[type="checkbox"]:checked::after,
+input.toggle[type="checkbox"]:checked::after {
+  translate: 11px;
+}
+.all {
+  position: relative;
+}
+.all > .row {
+  position: absolute;
+  inset-inline: 0;
+}
+.row:not(.head):hover,
+tbody tr:hover,
+.found:hover,
+.processes > button:hover,
+.related > button:hover {
+  background: var(--hover);
+}
+.row:not(.head).selected,
+tbody tr.selected,
+.line.selected,
+.commands > button.selected,
+.related > button.selected {
+  background: var(--selected);
+}
+.changed {
+  color: var(--changed);
+}

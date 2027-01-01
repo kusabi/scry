@@ -1,0 +1,73 @@
+/* Changing code */
+.touch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.touch.selected {
+  background: var(--selected);
+}
+.touch > .found {
+  flex: 1;
+}
+.edit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--pad) 8px;
+}
+.edit-line > input {
+  flex: 1;
+  max-width: 34em;
+}
+.preview {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  user-select: text;
+}
+.patches {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 35%;
+  border-top: 1px solid var(--line);
+}
+.patch {
+  display: grid;
+  grid-template-columns: 11em 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 2px var(--pad);
+}
+.patch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.patch > .link {
+  font-size: 12.5px;
+}
+
+.code-search {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  border-top: 1px solid var(--line);
+}
+.found {
+  display: grid;
+  grid-template-columns: minmax(10em, 1fr) 14em minmax(10em, 1.5fr) minmax(8em, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px var(--pad);
+}
+.found > span,
+.found > .link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}

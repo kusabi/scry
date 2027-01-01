@@ -1,0 +1,15 @@
+[package]
+name = "scry-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+scry-core = { version = "0.1.0", path = "../core" }
+scry-table = { version = "0.1.0", path = "../table" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+mlua = { version = "0.12.3", features = ["lua53", "vendored", "send"] }
+
+# Not the strict ones of the crates that talk to clients.
+[lints]

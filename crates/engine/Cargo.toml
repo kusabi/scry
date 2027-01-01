@@ -1,0 +1,29 @@
+[package]
+name = "scry-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+scry-core.workspace = true
+scry-mcp.workspace = true
+scry-protocol.workspace = true
+scry-session.workspace = true
+scry-table.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+] }
+
+[dev-dependencies]
+scry-protocol = { workspace = true, features = ["client"] }
+scry-testbed.workspace = true
+
+[lints]
+workspace = true

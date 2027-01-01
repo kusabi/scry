@@ -1,0 +1,26 @@
+{
+  "name": "scry-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode app",
+    "build": "vite build",
+    "check": "tsc && biome check --error-on-warnings .",
+    "fix": "biome check --write .",
+    "test": "node --test --test-force-exit test/app.test.ts"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

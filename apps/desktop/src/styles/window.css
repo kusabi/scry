@@ -1,0 +1,191 @@
+/* The main window */
+.main {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding-left: 14px;
+  border-bottom: 1px solid var(--line);
+}
+header .logo {
+  flex: none;
+  width: 18px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+header .logo :last-child {
+  fill: var(--accent);
+  stroke: none;
+}
+header .message {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+}
+.pages {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.pages svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pages button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dim);
+}
+.pages button:hover {
+  color: var(--text);
+}
+.pages button[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.menus {
+  display: flex;
+}
+.menus > div {
+  position: relative;
+}
+.menus > div > button {
+  padding: 0 9px;
+  background: none;
+}
+.menus > div > button:is(:hover, [aria-expanded="true"]) {
+  background: var(--soft);
+}
+.menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 230px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: 0 8px 28px rgb(20 10 60 / 18%);
+}
+.menu.context {
+  position: fixed;
+  width: max-content;
+}
+.menu .sub {
+  position: relative;
+}
+.menu .menu {
+  top: -6px;
+  left: 100%;
+  width: max-content;
+  min-width: 180px;
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  height: 28px;
+  min-height: 0;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: none;
+}
+.menu button:is(.at, [aria-expanded="true"]):not(:disabled) {
+  background: var(--selected);
+}
+.menu > hr {
+  margin: 5px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.window-buttons {
+  display: flex;
+  align-self: stretch;
+}
+.window-buttons > button {
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  border-radius: 0;
+  background: none;
+}
+.window-buttons > .close:hover:not(:disabled) {
+  background: #c42b1c;
+  color: #ffffff;
+}
+.window-buttons svg {
+  width: 10px;
+  fill: none;
+  stroke: currentColor;
+}
+@media (width < 1320px) {
+  .pid {
+    display: none;
+  }
+}
+.process {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+}
+/* In a narrow window the process gives way first: errors and the file stay in sight. */
+header .file {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 17ch;
+  white-space: nowrap;
+}
+header .file > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header .file small {
+  color: var(--changed);
+}
+header .message:not(:empty) {
+  min-width: 14ch;
+}
+header button.process {
+  min-width: 17ch;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.process small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

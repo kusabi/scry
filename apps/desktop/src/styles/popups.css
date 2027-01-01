@@ -1,0 +1,46 @@
+/* Popups */
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100vh;
+  padding: 12px;
+}
+.popup:has(.code-view) {
+  padding: 0;
+  background: var(--sheet);
+}
+.popup > .scroll {
+  padding: var(--inset);
+  border-radius: var(--round);
+  background: var(--sheet);
+}
+.processes > button {
+  grid-template-columns: 2fr 3fr 4em;
+}
+.related > button {
+  grid-template-columns: 2fr 3fr;
+}
+.processes span,
+.related span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commands > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+}
+.setting {
+  display: grid;
+  grid-template-columns: 1fr auto 9em auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.setting > .taken {
+  color: var(--bad);
+  font-size: 0.9em;
+}

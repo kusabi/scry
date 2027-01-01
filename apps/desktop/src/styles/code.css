@@ -1,0 +1,141 @@
+.code-view > .message {
+  padding: 0 calc(var(--inset) + var(--pad)) 8px;
+}
+.listing {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.code-head,
+.line {
+  grid-template-columns: var(--columns);
+  gap: 12px;
+}
+/* Room for the arrows of jumps, as Jumps.tsx draws them. */
+.code-head,
+.line,
+.code .above {
+  padding-left: 56px;
+}
+.listing > .code-head {
+  margin: 0 var(--inset);
+  padding: 0 var(--pad) 0 56px;
+}
+.code {
+  position: relative;
+}
+.line {
+  display: grid;
+  align-items: center;
+  height: 19px;
+  /* Of hundreds, those out of sight cost nothing. Their height is fixed, so nothing moves. */
+  content-visibility: auto;
+  padding-right: var(--pad);
+  white-space: nowrap;
+  user-select: none;
+}
+.line > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.line.padding:not(.selected) {
+  opacity: 0.4;
+}
+.op > b {
+  font-weight: 700;
+}
+.op .keyword {
+  color: var(--dim);
+}
+.op .register {
+  color: var(--register);
+}
+.op .number {
+  color: var(--number);
+}
+.op .address,
+.op button.link {
+  color: var(--address);
+}
+.op button.link {
+  font: inherit;
+}
+.line .comment,
+.code .above,
+.function.named {
+  color: var(--comment);
+}
+.code .above {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 19px;
+  white-space: pre;
+}
+.code .function {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--pad);
+  font: 700 12.5px / 19px var(--mono);
+  background: color-mix(in srgb, var(--sheet), var(--text) 7%);
+}
+.jumps {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 1;
+}
+.jumps .forward {
+  stroke: var(--dim);
+}
+.jumps .back {
+  stroke: var(--changed);
+}
+.jumps .call {
+  stroke: var(--good);
+  stroke-dasharray: 4 3;
+}
+.jumps .chosen {
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.jumps .head {
+  stroke: none;
+  fill: var(--dim);
+}
+.jumps .back .head {
+  fill: var(--changed);
+}
+.jumps .call .head {
+  fill: var(--good);
+}
+.jumps .chosen .head {
+  fill: var(--accent);
+}
+.edit-line > textarea {
+  flex-basis: 100%;
+  max-width: 34em;
+}
+.found > :first-child,
+.bytes {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+}
+button.link:hover {
+  background: none;
+  text-decoration: underline;
+}

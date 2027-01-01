@@ -1,0 +1,87 @@
+/* Scripts */
+.editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  font: 12.5px / 19px var(--mono);
+}
+.editor > * {
+  position: relative;
+  overflow: hidden;
+}
+.editor .numbers {
+  flex: none;
+  width: calc(var(--digits) + 2 * var(--pad));
+  color: var(--dim);
+  background: var(--back);
+}
+.editor .numbers span,
+.editor .colors > div {
+  position: absolute;
+  height: 19px;
+  white-space: pre;
+}
+.editor .numbers span {
+  right: var(--pad);
+}
+.editor .text {
+  flex: 1;
+}
+.editor .colors {
+  position: absolute;
+  top: 0;
+  left: var(--pad);
+  tab-size: 4;
+  pointer-events: none;
+}
+.editor .colors .mnemonic {
+  font-weight: 700;
+}
+.editor .colors .command,
+.editor .colors .section {
+  color: var(--accent);
+}
+.editor .colors .comment {
+  color: var(--comment);
+}
+.editor .mistake {
+  color: var(--bad);
+  text-decoration: underline wavy;
+}
+/* Its own letters are not seen: those with colours are right behind them. */
+.editor textarea {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 6px var(--pad);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  color: transparent;
+  caret-color: var(--text);
+  font: inherit;
+  tab-size: 4;
+}
+button.link.mistake {
+  padding: 4px calc(var(--inset) + var(--pad));
+  color: var(--bad);
+  white-space: normal;
+}
+.console pre {
+  margin: 0;
+  padding: 1px var(--pad);
+  font: 12.5px / 19px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.console .typed {
+  color: var(--dim);
+}
+.console .returned {
+  color: var(--number);
+}
+.console .error {
+  color: var(--bad);
+}

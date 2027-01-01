@@ -1,0 +1,7 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "none",
+  "description": "Pages only use the commands of this app. Without this folder Cargo would build the app again each time.",
+  "windows": ["*"],
+  "permissions": []
+}

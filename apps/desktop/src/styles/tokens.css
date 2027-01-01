@@ -1,0 +1,44 @@
+/*
+ * Soft and quiet: areas differ by tone and space, not by boxes or rules. Colour is kept for what
+ * is chosen, what runs and the one thing to do next. Only addresses and code are monospaced.
+ */
+:root {
+  color-scheme: light dark;
+  /* What the window is made of, and the sheet on it that the work happens on. */
+  --back: light-dark(#f4f3f8, #16161b);
+  --sheet: light-dark(#ffffff, #1d1d23);
+  /* Laid over either of them. */
+  --hover: light-dark(rgb(60 50 110 / 5%), rgb(225 220 255 / 5%));
+  --soft: light-dark(rgb(60 50 110 / 7%), rgb(225 220 255 / 8%));
+  --press: light-dark(rgb(60 50 110 / 13%), rgb(225 220 255 / 14%));
+  --line: light-dark(#e4e2ec, #303039);
+  --text: light-dark(#23212c, #e9e7f0);
+  --dim: light-dark(#716e80, #9a97a8);
+  --accent: light-dark(#5b4fd1, #a99fff);
+  --on-accent: light-dark(#ffffff, #1a1730);
+  --selected: light-dark(#ebe8fd, #312d52);
+  --good: light-dark(#1f9d6b, #4fd6a0);
+  --bad: light-dark(#c2352b, #ff8f85);
+  --changed: light-dark(#b45309, #ffb86b);
+  --pointer: light-dark(#c2410c, #ff9d5c);
+  /* What the parts of an instruction are. */
+  --register: light-dark(#1d4aa8, #8fb4ff);
+  --number: light-dark(#075c56, #6fd3c8);
+  --address: light-dark(#784800, #f0b866);
+  --comment: light-dark(#2b5f17, #93cf76);
+  --shadow: 0 1px 2px light-dark(rgb(40 30 90 / 14%), rgb(0 0 0 / 45%));
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --round: 7px;
+  --pad: 10px;
+  /* How far each level moves what is in it, and the line that shows it. */
+  --indent: 18px;
+  --guide: light-dark(rgb(60 50 110 / 18%), rgb(225 220 255 / 18%));
+  /* From the edge of a pane to its rows, whose text is another --pad in. */
+  --inset: 6px;
+  /* As high as the rows of Results.tsx. */
+  --row-height: 26px;
+  font:
+    13px / 1.45 "Segoe UI Variable Text",
+    "Segoe UI",
+    sans-serif;
+}

@@ -1,0 +1,160 @@
+/* Controls */
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+input:not([type="checkbox"]) {
+  min-height: 30px;
+  padding: 3px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--round);
+  background: var(--soft);
+  transition: background 0.12s;
+}
+input:not([type="checkbox"]) {
+  width: 100%;
+  border-color: var(--line);
+  background: var(--sheet);
+  user-select: text;
+}
+input::placeholder {
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  color: var(--dim);
+  opacity: 0.8;
+}
+input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+button {
+  white-space: nowrap;
+}
+:is(button, select, summary, input[type="checkbox"]):not(:disabled),
+label:has(> input[type="checkbox"]:not(:disabled)) {
+  cursor: pointer;
+}
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: var(--press);
+}
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent), var(--text) 14%);
+}
+button:disabled,
+select:disabled {
+  opacity: 0.45;
+}
+/* A box that takes no typing loses the look of one. */
+input:not([type="checkbox"]):disabled {
+  border: 1px dashed var(--line);
+  background: transparent;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent), transparent 35%);
+  outline-offset: -1px;
+}
+select,
+::picker(select) {
+  appearance: base-select;
+}
+select {
+  align-items: center;
+}
+select::picker-icon {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -4px 2px 0 auto;
+  border: solid var(--dim);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+::picker(select) {
+  margin: 4px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(20 10 60 / 18%);
+}
+option {
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+option:hover,
+option:focus-visible {
+  background: var(--soft);
+  outline: none;
+}
+option:checked {
+  color: var(--accent);
+  font-weight: 600;
+}
+option::checkmark {
+  display: none;
+}
+label,
+.labelled {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--dim);
+}
+label > input,
+label > select {
+  font-size: 13px;
+  color: var(--text);
+}
+.buttons,
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bar {
+  flex: none;
+  min-height: 32px;
+  padding: 6px calc(var(--inset) + var(--pad));
+  border-bottom: 1px solid var(--line);
+}
+.bar > input {
+  flex: 1;
+}
+progress {
+  flex: 1;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.dot.on {
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good), transparent 80%);
+}
+.dot.off {
+  background: var(--bad);
+}
+kbd {
+  font: inherit;
+  font-size: 12px;
+  color: var(--dim);
+}
