@@ -1422,7 +1422,7 @@ impl Session {
         let why = RefCell::new(None);
         let result = self.with_context_saying(depth, &why, |c| c.eval(text));
         // It knows more than that the name is unknown.
-        result.map_err(|e| why.into_inner().unwrap_or(e))
+        result.map_err(|e| why.into_inner().or_else(|| self.metadata.cannot_know(&e)).unwrap_or(e))
     }
 
     fn with_context<R>(&self, depth: u32, work: impl FnOnce(&Context) -> R) -> R {

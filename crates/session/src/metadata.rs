@@ -84,6 +84,13 @@ impl GameNames {
         if self.is_unity { format!("Unity {name}") } else { name.into() }
     }
 
+    /// What to say instead of that a name is unknown, when it may be one of a class that Scry cannot read.
+    pub(crate) fn cannot_know(&self, error: &str) -> Option<String> {
+        let name = error.strip_prefix('\'')?.strip_suffix("' is unknown")?;
+        let framework = self.framework.filter(|f| !f.is_readable() && name.contains(['.', ':']))?;
+        Some(format!("\"{name}\" is unknown: Scry cannot read the class names of {} games yet", framework.name()))
+    }
+
     pub(crate) fn forget(&mut self) {
         let revision = self.revision + 1;
         // Dropping the old ones ends what still reads.

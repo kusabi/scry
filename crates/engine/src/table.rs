@@ -40,7 +40,10 @@ fn stored(session: &mut Session, typed: &str) -> Result<String, String> {
         _ => {}
     }
     let found = session.eval(typed);
-    found.map(|_| typed.into()).map_err(|_| {
+    found.map(|_| typed.into()).map_err(|e| {
+        if e != format!("'{typed}' is unknown") {
+            return e;
+        }
         format!("\"{typed}\" is not a hexadecimal address, module+offset, module.Function or a name of this table")
     })
 }
