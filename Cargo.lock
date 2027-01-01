@@ -2636,7 +2636,9 @@ dependencies = [
  "memchr",
  "pdb",
  "rayon",
+ "scry-inspector",
  "serde",
+ "serde_json",
  "windows-sys 0.101.0",
 ]
 
@@ -2655,6 +2657,15 @@ dependencies = [
  "serde",
  "serde_json",
  "windows",
+]
+
+[[package]]
+name = "scry-inspector"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

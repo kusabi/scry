@@ -17,7 +17,7 @@ A modern memory scanner and debugger. Scan and edit memory, run the scripts of t
 | Objects | Map out the objects of a program: globals, types and their fields, live values, objects side by side, and the pointer paths from an object to a value |
 | Functions | Names and notes for functions, what calls them and what they call |
 | Trace | Record what a thread does, line by line, with what it read and wrote |
-| Metadata | The classes that a Unity game made with Mono was built with: search classes, fields, methods and texts in code; addresses and live values of static fields; what uses what |
+| Metadata | The classes that a .NET program, or a Unity game made with Mono, was built with: search classes, fields, methods and texts in code; addresses and live values of static fields; what uses what |
 | Game speed | Make the clock of a program faster or slower, from 0.01 to 100 times |
 | Hotkeys | Keys for the next scan, pausing and game speed that work while the game is in front |
 | AI access | An MCP server through which an AI works on the same program and table. Off until you turn it on, with three levels of trust |
@@ -42,7 +42,7 @@ just setup
 just dev
 ```
 
-`just setup` is needed once. The first build takes some minutes, later ones seconds.
+`just setup` is needed once. It also adds Rust's 32-bit target, for the program that reads the class names of 32-bit .NET games. The first build takes some minutes, later ones seconds.
 
 Changes show by themselves while `just dev` runs. UI code is swapped in place. Engine code is built, and the app then offers to restart the engine. A change to the app's own Rust code opens the window anew.
 
@@ -70,9 +70,9 @@ The app starts the engine, a process of its own that keeps the attached process,
 
 1. Set the version in `Cargo.toml` (`[workspace.package]`) and `apps/desktop/src-tauri/tauri.conf.json`.
 2. Run `just check`, `just test-live` and `just test-app`.
-3. Run `just build`. It makes `scry-app.exe` and `scry-engine.exe` in `target/release`.
+3. Run `just build`. It makes `scry-app.exe`, `scry-engine.exe`, `scry-inspector-64.exe` and `scry-inspector-32.exe` in `target/release`.
 4. Start `scry-app.exe` from there and try it on the testbed.
-5. Hand out both files in one folder, with [LICENSE](LICENSE). Nothing needs to be installed. There is no installer and no automatic release yet.
+5. Hand out the four files in one folder, with [LICENSE](LICENSE). Nothing needs to be installed. There is no installer and no automatic release yet.
 
 ### Find your way
 

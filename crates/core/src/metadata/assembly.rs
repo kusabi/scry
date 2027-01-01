@@ -32,6 +32,8 @@ pub struct RawClass {
     pub parent: Option<Sig>,
     pub is_interface: bool,
     pub fields: Vec<RawField>,
+    /// The line of the first of them in the file.
+    pub first_field: u32,
     /// Without those behind a property or an event.
     pub methods: Vec<RawMethod>,
     pub properties: Vec<RawProperty>,
@@ -834,6 +836,7 @@ impl Assembly {
                 parent,
                 is_interface: file.get(table::TYPE_DEF, row, 0)? & 0x20 != 0,
                 fields,
+                first_field: from as u32,
                 methods,
                 properties,
                 interfaces,

@@ -19,7 +19,7 @@ Left out for now: a command line tool.
 
 ```
 React UI  <->  Tauri shell  <->  scry-engine  <->  target process
-                                 (and the MCP server)
+                                 (and the MCP server)  <->  scry-inspector  (.NET)
 ```
 
 | Path | Holds |
@@ -31,6 +31,7 @@ React UI  <->  Tauri shell  <->  scry-engine  <->  target process
 | `crates/session` | The state, and `Action`: the only way to change anything |
 | `crates/core` | Processes, memory, scans, code, debugging. Knows nothing of tables |
 | `crates/table` | `.CT` files without loss. Knows nothing of processes |
+| `crates/inspector` | A process of the target's bitness that asks its runtime where things are |
 | `crates/mcp` | The server for an AI. Changes things only through `Session::apply_for_ai` |
 | `crates/testbed` | A known program to attach to, for tests and by hand |
 

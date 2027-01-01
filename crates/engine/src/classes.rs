@@ -3,7 +3,7 @@
 use crate::table::step;
 use crate::{Engine, convert, process, scans};
 use scry_core::Memory;
-use scry_core::metadata::{Class, How, Metadata, Place, Shape, Type, Use, User};
+use scry_core::metadata::{Class, Framework, How, Metadata, Place, Shape, Type, Use, User};
 use scry_core::process::Process;
 use scry_core::value::{Style, ValueType};
 use scry_protocol::{
@@ -246,6 +246,7 @@ impl Engine {
                     title: if names.is_there() { names.title() } else { String::new() },
                     reading: names.is_reading(),
                     problem: names.error.clone().map(crate::sentence),
+                    compiles: names.framework.is_some_and(Framework::compiles),
                     collector: names.has_collector(),
                     accepted: session.knows_collector_risks(),
                     ..ClassesView::default()

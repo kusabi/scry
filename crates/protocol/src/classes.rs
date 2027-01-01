@@ -1,4 +1,4 @@
-//! The classes a program was built with, for now those of Mono, which Unity games use.
+//! The classes a program was built with: those of Mono, which Unity games use, and of .NET.
 
 use crate::Address;
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,8 @@ pub struct ClassesView {
     pub title: String,
     pub reading: bool,
     pub problem: Option<String>,
+    /// Whether there is a collector for it, to compile methods with.
+    pub compiles: bool,
     pub collector: bool,
     /// Whether the user has accepted what the collector risks.
     pub accepted: bool,

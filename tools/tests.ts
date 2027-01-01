@@ -43,6 +43,9 @@ const cargo = (...args: string[]) => {
   return run.stdout;
 };
 if (options.live) cargo("build", "-q", "--workspace", "--bin", "scry-testbed");
+// Tests of core and the engine start it.
+const inspector = spawnSync("node", [join(ROOT, "tools", "inspector.ts")], { cwd: ROOT, stdio: "inherit" });
+if (inspector.status !== 0) process.exit(inspector.status ?? 1);
 
 interface Made {
   reason: string;
@@ -70,7 +73,7 @@ try {
 const changed = (path: string) => `${path} ${statSync(path).mtimeMs}`;
 // What tests use besides their own program, which Cargo makes anew when its code changes.
 const others = globSync(
-  ["crates/*/{tests,examples}/**/*.*", "crates/testbed/src/**/*.*", "crates/*/src/main.rs"],
+  ["crates/*/{tests,examples}/**/*.*", "crates/testbed/src/**/*.*", "crates/*/src/main.rs", "target/debug/scry-inspector-*.exe"],
   { cwd: ROOT },
 ).map((path) => changed(join(ROOT, path)));
 const beside = others.sort().join("\n").split("").reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) | 0, 7);

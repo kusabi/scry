@@ -969,7 +969,10 @@ impl Session {
             Action::RemoveField(field) => self.remove_field(field),
             Action::EditGlobal { entry, change } => self.edit_global(entry, change)?,
             Action::RemoveGlobal(entry) => self.remove_global(entry),
-            Action::ReadMetadata => self.read_metadata()?,
+            Action::ReadMetadata => {
+                self.metadata.try_again();
+                self.read_metadata()?
+            }
             Action::AddClass(class) => self.add_class(&class)?,
             Action::AcceptCollector => self.accept_collector()?,
             Action::AttachCollector => self.attach_collector()?,

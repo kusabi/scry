@@ -14,6 +14,7 @@ _list:
 # Fetches what the UI needs. Once, and after package.json changed
 setup:
     npm --prefix apps/desktop ci
+    rustup target add i686-pc-windows-msvc
 
 # Runs the app, and brings each change to the screen
 dev:
@@ -22,6 +23,7 @@ dev:
 # Rebuilds the engine and ends the one that runs. The app starts the new one
 engine:
     cargo build -q --workspace --bin scry-engine
+    node tools/inspector.ts
     cargo run -q -p scry-protocol --features client --example stop
 
 # Starts the testbed: a program to attach to. Enter changes its values
@@ -47,7 +49,7 @@ soak times="50":
 # The page is built in: port 1420 may hold that of another checkout.
 # Uses the real app like a user, where nobody sees it
 test-app quiet="":
-    @{{say}} "cargo build -q --workspace" "{{ui}} build" "cargo build -q -p scry-app --features tauri/custom-protocol" "{{ui}} test"
+    @{{say}} "cargo build -q --workspace" "node tools/inspector.ts" "{{ui}} build" "cargo build -q -p scry-app --features tauri/custom-protocol" "{{ui}} test"
 
 # Formats everything and fixes what a tool can fix
 fix:
@@ -56,7 +58,7 @@ fix:
 
 # Everything that must pass before a commit. Changes nothing
 check quiet="":
-    @{{say}} "cargo fmt --all --check" "{{ui}} check" "node tools/rules.ts" "cargo clippy -q {{rust}} -- -D warnings" "cargo run -q -p scry-protocol --features types --example types check"
+    @{{say}} "cargo fmt --all --check" "{{ui}} check" "node tools/rules.ts" "cargo clippy -q {{rust}} -- -D warnings" "cargo clippy -q -p scry-inspector --target i686-pc-windows-msvc -- -D warnings" "cargo run -q -p scry-protocol --features types --example types check"
     @node tools/tests.ts
 
 # Builds the release app and runs it, to use Scry rather than change it. Can be open beside `just dev`
@@ -67,4 +69,5 @@ app: build
 build:
     {{ui}} build
     cargo build --release -p scry-engine
+    node tools/inspector.ts --release
     cargo build --release -p scry-app --features tauri/custom-protocol

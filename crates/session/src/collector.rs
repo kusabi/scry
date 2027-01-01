@@ -14,6 +14,9 @@ impl Session {
         if self.metadata.has_collector() {
             return Ok(());
         }
+        if self.metadata.framework.is_some_and(|framework| !framework.compiles()) {
+            return Err("the collector is only for Mono games".into());
+        }
         self.can_ask_the_game()?;
         let collector = Collector::attach(process, &self.modules)?;
         *self.metadata.collector() = Some(collector);

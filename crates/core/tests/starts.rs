@@ -45,12 +45,12 @@ fn starts_are_guessed_from_what_lies_between() {
     // Where code runs on, a nop is code.
     let nops: &[u8] = &[0x90, 0x66, 0x90];
     let runs_on = code(&[(0x1d, nops), (0x20, &[0x55])]);
-    assert_eq!((page(&runs_on, 0x10).1, page(&runs_on, 0x1d).2), (vec![], vec![]));
+    assert_eq!((page(&runs_on, 0x10).1, page(&runs_on, 0x1d).2), (Vec::<u64>::new(), Vec::<u64>::new()));
     let ends = code(&[(0x1c, &[0xc3]), (0x1d, nops), (0x20, &[0x55])]);
     assert_eq!((page(&ends, 0x10).1, page(&ends, 0x1e).2), (vec![0x20], vec![0x1e]));
     // A loop that starts with a jump to its condition.
     let in_loop = code(&[(0x1b, &[0xeb, 0x10]), (0x1d, nops), (0x20, &[0x55])]);
-    assert_eq!((page(&in_loop, 0x10).1, page(&in_loop, 0x1d).1), (vec![], vec![]));
+    assert_eq!((page(&in_loop, 0x10).1, page(&in_loop, 0x1d).1), (Vec::<u64>::new(), Vec::<u64>::new()));
     // Not where functions usually start.
     let odd = code(&[(0x18, &[0xc3, 0xcc, 0xcc]), (0x1b, &[0x55])]);
     assert_eq!((page(&odd, 0x10).1, page(&odd, 0x10).2), (vec![], vec![0x19, 0x1a]));
@@ -147,7 +147,7 @@ fn what_is_inside_a_function_gets_no_mark() {
     }
     // The numbers that a switch jumps by.
     let table = code(&[(0x1c, nops), (0x20, &[0xd4, 0, 0, 0, 0x1a, 1, 0, 0])]);
-    assert_eq!(page(&table, 0x10).1, vec![]);
+    assert_eq!(page(&table, 0x10).1, Vec::<u64>::new());
     // No gap, but it begins as functions do.
     let begins = code(&[(0x1b, &[0xc3, 0x55, 0x89, 0xe5])]);
     assert_eq!(page(&begins, 0x10).1, vec![0x1c]);

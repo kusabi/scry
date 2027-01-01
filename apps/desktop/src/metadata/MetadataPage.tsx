@@ -88,6 +88,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
   const detach = () => act(ask({ type: "class", do: "detachCollector" }));
   const read = () => act(ask({ type: "class", do: "read" }));
   const readable = !!list?.title;
+  const compiles = readable && list.compiles;
 
   useCommands(
     "metadata",
@@ -110,7 +111,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
         run: () => member && copy(field?.way ?? member.name),
       },
       { name: "Copy address of member", disabled: !address, run: () => address && copy(address) },
-      { name: "Attach collector", disabled: !readable || list.collector, run: attach },
+      { name: "Attach collector", disabled: !compiles || list.collector, run: attach },
       { name: "Detach collector", disabled: !list?.collector, run: detach },
       { name: "Read classes again", disabled: !readable || list.reading, run: read },
     ],
@@ -124,7 +125,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
       : list.reading
         ? "Reading the classes…"
         : !readable
-          ? "This program has no classes that can be read. So far those of Unity games made with Mono can."
+          ? "This program has no classes that can be read. Those of .NET programs and of Unity games made with Mono can."
           : "No classes were read.";
   const made = view && parts(view.class);
   return (
@@ -220,7 +221,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
               <p className="empty">Choose a field, property or method.</p>
             </>
           )}
-          {readable && (
+          {compiles && (
             <div className="collector">
               <i className={list.collector ? "dot on" : "dot"} />
               <span>

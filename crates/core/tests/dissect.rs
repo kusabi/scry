@@ -56,7 +56,7 @@ fn a_module_that_was_read_answers_who_uses_what() {
     // A script took the call away.
     let mut changed = memory.0.clone();
     changed[7..12].fill(0x90);
-    assert_eq!(code.references(&Made(changed), BASE + 0x100), []);
+    assert_eq!(code.references(&Made(changed), BASE + 0x100), [0u64; 0]);
 }
 
 #[inline(never)]

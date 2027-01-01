@@ -38,6 +38,9 @@ pub struct GameNames {
     /// When reading began or ended the last time.
     tried: Option<Instant>,
     failures: u32,
+    /// How often what is asked beside Scry crashed or hung, and whether that was said for what is found now.
+    crashes: u32,
+    is_lost: bool,
     /// Scry's code in the game, while the user has it there. Lua may hold on to the slot for as long as it asks.
     pub(crate) collector: CollectorSlot,
     /// The code that the game has made of its methods so far, as of a moment ago.
@@ -53,6 +56,8 @@ pub struct GameNames {
 const AGAIN: Duration = Duration::from_secs(5);
 /// Then it is up to the user: `Action::ReadMetadata`.
 const MOST_FAILURES: u32 = 6;
+/// A hang holds the session up each time, so it is given up on sooner.
+const MOST_CRASHES: u32 = 3;
 
 impl GameNames {
     /// Whether there is something to show: names, or why there are none.
@@ -87,12 +92,25 @@ impl GameNames {
     /// What to say instead of that a name is unknown, when it may be one of a class that Scry cannot read.
     pub(crate) fn cannot_know(&self, error: &str) -> Option<String> {
         let name = error.strip_prefix('\'')?.strip_suffix("' is unknown")?;
-        let framework = self.framework.filter(|f| !f.is_readable() && name.contains(['.', ':']))?;
-        Some(format!("\"{name}\" is unknown: Scry cannot read the class names of {} games yet", framework.name()))
+        let framework = self.framework.filter(|_| name.contains(['.', ':']))?;
+        if !framework.is_readable() {
+            let kind = framework.name();
+            return Some(format!("\"{name}\" is unknown: Scry cannot read the class names of {kind} games yet"));
+        }
+        let why = self.error.as_ref().filter(|_| self.found.is_none())?;
+        Some(format!("\"{name}\" is unknown: the class names of this game could not be read: {why}"))
+    }
+
+    /// Gives what crashed another chance.
+    pub(crate) fn try_again(&mut self) {
+        (self.failures, self.crashes) = (0, 0);
     }
 
     pub(crate) fn forget(&mut self) {
         let revision = self.revision + 1;
+        if let Some(found) = &self.found {
+            found.close();
+        }
         // Dropping the old ones ends what still reads.
         *self = GameNames::default();
         self.revision = revision;
@@ -162,6 +180,7 @@ impl Session {
                 (names.compiled, names.stamp, names.compiling) = (Arc::new(compiled), Vec::new(), None);
                 let count = found.classes.len();
                 let is_first = names.found.replace(Arc::new(found)).is_none();
+                names.is_lost = false;
                 (names.error, names.failures) = (None, 0);
                 names.revision += 1;
                 self.names_revision += 1;
@@ -173,9 +192,24 @@ impl Session {
             // What was found before is still right for what was loaded then.
             Err(Fail::Unknown(what)) => {
                 names.failures += 1;
-                names.error = Some(what);
+                if names.error.replace(what.clone()).as_ref() != Some(&what) {
+                    self.say(format!("{title}: the class names could not be read: {what}"), true);
+                }
             }
         }
+    }
+
+    /// Says once that what is asked about the names is gone, and why.
+    fn notice_lost(&mut self) {
+        let names = &mut self.metadata;
+        let Some(why) = names.found.as_ref().filter(|_| !names.is_lost).and_then(|found| found.trouble()) else {
+            return;
+        };
+        (names.is_lost, names.error, names.tried) = (true, Some(why.clone()), Some(Instant::now()));
+        names.crashes += 1;
+        let again = if names.crashes < MOST_CRASHES { "it is started again" } else { "Metadata can start it again" };
+        let title = names.title();
+        self.say(format!("{title}: {why}. Names have no addresses until {again}"), true);
     }
 
     /// Reads when the game has come far enough, and again when it has loaded more. Called every second.
@@ -184,12 +218,13 @@ impl Session {
             // It may be loaded after the program itself.
             return self.find_metadata();
         }
+        self.notice_lost();
         self.look_after_compiled();
         let names = &self.metadata;
         let Some(process) = self.process.as_ref().filter(|_| names.is_there() && !names.is_reading()) else { return };
         let is_due = |after: Duration| names.tried.is_none_or(|at| at.elapsed() >= after);
         let is_wanted = match (&names.found, &names.error) {
-            (_, Some(_)) => names.failures < MOST_FAILURES && is_due(AGAIN),
+            (_, Some(_)) => names.failures < MOST_FAILURES && names.crashes < MOST_CRASHES && is_due(AGAIN),
             (Some(found), None) => is_due(AGAIN) && found.is_outdated(&**process),
             (None, None) => is_due(Duration::from_secs(1)),
         };
@@ -201,6 +236,10 @@ impl Session {
     /// The game compiles methods as it comes to run them.
     fn look_after_compiled(&mut self) {
         let names = &mut self.metadata;
+        // What was found stays, as nothing new can be asked.
+        if names.found.as_ref().is_some_and(|found| found.trouble().is_some()) {
+            return;
+        }
         if let Some(compiling) = &names.compiling {
             match compiling.try_recv() {
                 Ok((stamp, compiled)) => {

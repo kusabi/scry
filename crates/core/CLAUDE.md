@@ -25,6 +25,10 @@ Knows nothing of tables. **Never crash or corrupt the target**: a change here is
 - Places in Mono's structures are found in the program itself: there is no table of versions. When something is not recognised it says what, and shows no names.
 - Never hand Mono what was not checked: it may end the program over it.
 
+## .NET
+
+Names come from the files in memory, as for Mono. Where things are is asked of `crates/inspector`, see its notes. A question holds up the session, so a hung inspector is ended after 3 s, and after three crashes or hangs it is not started again by itself (AI's choice).
+
 ## Game speed
 
 Leads the program's clocks to code of ours, once another speed is chosen. Clocks never jump or go back, so that code stays until the program ends if the clock has a lead.

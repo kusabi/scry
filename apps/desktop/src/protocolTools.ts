@@ -459,7 +459,11 @@ export type ClassesView = {
 /**
  * What the program is made with, such as `Unity Mono`. Empty if it has no such classes.
  */
-title: string, reading: boolean, problem: string | null, collector: boolean, 
+title: string, reading: boolean, problem: string | null, 
+/**
+ * Whether there is a collector for it, to compile methods with.
+ */
+compiles: boolean, collector: boolean, 
 /**
  * Whether the user has accepted what the collector risks.
  */

@@ -373,7 +373,7 @@ pub fn read(
     let lines = |(i, a): (usize, &Assembly)| (1..=a.classes.len() as u32).map(move |line| (i as u32, line));
     let classes: Vec<(u32, u32)> = assemblies.iter().enumerate().flat_map(lines).collect();
     let mono = Mono { word: pointer_size, layout, statics, domains, loaded, images, homes, classes };
-    Ok(Metadata::new(Framework::Mono, assemblies, Box::new(mono), pointer_size))
+    Ok(Metadata::new(Framework::Mono, assemblies, Box::new(mono)))
 }
 
 /// The table of methods of a class in each domain that uses it, with that domain. Its static fields come from there.
@@ -488,6 +488,10 @@ impl Reader for Mono {
 
     fn domains(&self) -> &[u64] {
         &self.domains
+    }
+
+    fn header(&self) -> usize {
+        2 * self.word
     }
 
     fn home(&self, memory: &dyn Memory, class: usize) -> Option<Home> {

@@ -9,6 +9,7 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 scry-core = { path = "crates/core" }
+scry-inspector = { path = "crates/inspector" }
 scry-mcp = { path = "crates/mcp" }
 scry-protocol = { path = "crates/protocol" }
 scry-session = { path = "crates/session" }

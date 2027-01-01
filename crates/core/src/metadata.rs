@@ -8,8 +8,10 @@ pub mod assembly;
 mod code;
 pub mod collector;
 mod compiled;
+mod dotnet;
 mod getter;
 mod handles;
+mod inspector;
 pub mod mono;
 mod texts;
 
@@ -62,6 +64,11 @@ impl Framework {
 
     /// Whether there is a [`Reader`] for it.
     pub fn is_readable(self) -> bool {
+        matches!(self, Framework::Mono | Framework::DotNet)
+    }
+
+    /// Whether Scry can have it compile a method, with the collector.
+    pub fn compiles(self) -> bool {
         self == Framework::Mono
     }
 }
@@ -105,6 +112,22 @@ pub trait Reader: Send + Sync {
     fn vtable(&self, memory: &dyn Memory, handle: u64) -> Option<u64>;
 
     fn domains(&self) -> &[u64];
+
+    /// How much every object begins with, in bytes.
+    fn header(&self) -> usize;
+
+    /// Why nothing can be asked any more, if something went wrong.
+    fn trouble(&self) -> Option<String> {
+        None
+    }
+
+    /// The process that is asked for it, if it takes one.
+    fn helper(&self) -> Option<u32> {
+        None
+    }
+
+    /// Ends what runs for it.
+    fn close(&self) {}
 }
 
 /// The file of a class, as the runtime knows it.
@@ -138,7 +161,6 @@ pub struct Metadata {
     /// By lower case name, also without namespace.
     names: HashMap<String, Vec<u32>>,
     reader: Box<dyn Reader>,
-    pointer_size: usize,
     users: Users,
 }
 
@@ -323,17 +345,13 @@ const MOST_PLAIN: usize = 2000;
 pub fn read(process: &Process, modules: &[Module], progress: &Progress) -> Result<Metadata, Fail> {
     match Framework::of(modules) {
         Some(Framework::Mono) => mono::read(process, modules, process.pointer_size(), progress),
+        Some(Framework::DotNet) => dotnet::read(process, modules, progress),
         _ => Err(Fail::Unknown("a framework that can be read".into())),
     }
 }
 
 impl Metadata {
-    fn new(
-        framework: Framework,
-        assemblies: Vec<assembly::Assembly>,
-        reader: Box<dyn Reader>,
-        pointer_size: usize,
-    ) -> Metadata {
+    fn new(framework: Framework, assemblies: Vec<assembly::Assembly>, reader: Box<dyn Reader>) -> Metadata {
         let (assemblies, classes) = build(assemblies);
         let mut names: HashMap<String, Vec<u32>> = HashMap::new();
         for (i, class) in classes.iter().enumerate() {
@@ -345,7 +363,7 @@ impl Metadata {
             names.entry(full).or_default().push(i as u32);
         }
         let users = users(&classes);
-        Metadata { framework, assemblies, classes, names, reader, pointer_size, users }
+        Metadata { framework, assemblies, classes, names, reader, users }
     }
 
     /// Whose code uses this member of a class: the class, what of it, and how.
@@ -357,6 +375,21 @@ impl Metadata {
         self.reader.is_outdated(memory)
     }
 
+    /// Why nothing about where things are can be asked any more, if something went wrong.
+    pub fn trouble(&self) -> Option<String> {
+        self.reader.trouble()
+    }
+
+    /// The process beside Scry that is asked, if there is one.
+    pub fn helper(&self) -> Option<u32> {
+        self.reader.helper()
+    }
+
+    /// Ends what runs for it, also while others still hold on to the names.
+    pub fn close(&self) {
+        self.reader.close();
+    }
+
     /// Why this method of a class cannot be compiled, if it cannot.
     pub fn why_no_code(&self, class: usize, method: usize) -> Option<&'static str> {
         let class = self.classes.get(class)?;
@@ -364,6 +397,8 @@ impl Metadata {
             Some("Its class is made for other types: there is code for each of those, not for this one")
         } else if !class.methods.get(method)?.has_code {
             Some("It has no code of its own to compile: it is abstract, native or made for other types")
+        } else if !self.framework.compiles() {
+            Some("It has code once the game has run it: Scry cannot have this runtime compile it")
         } else {
             None
         }
@@ -434,9 +469,13 @@ impl Metadata {
         }
         let index = has(&self.classes[up], same_case)?;
         let token = self.classes[up].methods[index].token;
-        Some(code.start(up, token).ok_or_else(|| match self.why_no_code(up, index) {
-            Some(why) => format!("'{name}' has no address. {why}"),
-            None => format!("'{name}' is not compiled yet: the game has not run it. Metadata can have it compiled"),
+        Some(code.start(up, token).ok_or_else(|| match (self.trouble(), self.why_no_code(up, index)) {
+            (Some(trouble), _) => format!("'{name}' has no address: {trouble}"),
+            (None, Some(why)) if self.framework.compiles() => format!("'{name}' has no address. {why}"),
+            (None, Some(_)) => format!("'{name}' is not compiled yet: the game has not run it"),
+            (None, None) => {
+                format!("'{name}' is not compiled yet: the game has not run it. Metadata can have it compiled")
+            }
         }))
     }
 
@@ -601,22 +640,16 @@ impl Metadata {
     }
 
     /// How many parents up the first class is that `has` it.
-    fn owner(&self, class: usize, has: &dyn Fn(&Class) -> bool) -> Option<usize> {
-        struct Nothing;
-        impl Memory for Nothing {
-            fn read(&self, _: u64, _: &mut [u8]) -> bool {
-                false
+    fn owner(&self, mut class: usize, has: &dyn Fn(&Class) -> bool) -> Option<usize> {
+        // From the files alone: the program is not asked about every name that is typed.
+        for level in 0..MOST_PARENTS {
+            if has(&self.classes[class]) {
+                return Some(level);
             }
+            let Shape::Object { class: Some(up), .. } = self.classes[class].parent.as_ref()?.shape else { break };
+            class = up;
         }
-        let (mut level, mut found) = (0, None);
-        self.each_level(&Nothing, class, |index, _, _| {
-            if has(&self.classes[index]) {
-                found = Some(level);
-            }
-            level += 1;
-            found.is_none()
-        });
-        found
+        None
     }
 
     fn static_address(
@@ -641,6 +674,9 @@ impl Metadata {
         });
         match place {
             Place::Address(at) => Ok(at),
+            _ if self.trouble().is_some() => {
+                Err(format!("'{name}' has no address: {}", self.trouble().unwrap_or_default()))
+            }
             Place::PerThread => Err(format!("'{name}' is another one for each thread")),
             _ if self.classes[class].generics > 0 => {
                 Err(format!("'{name}' is another one for each type that its class is used with"))
@@ -687,7 +723,7 @@ impl Metadata {
                     // Of a generic one the places depend on what it was given.
                     Shape::Struct { class: Some(inner), ref with } if depth > 0 && with.is_empty() => {
                         // Offsets are those of one in a box, which has the start of an object before it.
-                        let base = offset - 2 * self.pointer_size as i64;
+                        let base = offset - self.reader.header() as i64;
                         let before = out.len();
                         self.add_plain(memory, inner, base, &format!("{name}."), depth - 1, looks, out);
                         if out.len() > before {

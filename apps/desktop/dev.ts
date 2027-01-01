@@ -30,6 +30,18 @@ function cargo(...args: string[]) {
   });
 }
 
+/** Both bitnesses of `scry-inspector`, beside the engine. */
+function inspector() {
+  return new Promise<void>((done) => {
+    const child = spawn("node", ["tools/inspector.ts"], { cwd: ROOT, stdio: "inherit" });
+    child.on("error", (error) => {
+      console.error(`Cannot build the inspector: ${error.message}`);
+      done();
+    });
+    child.on("close", () => done());
+  });
+}
+
 export function scry(): Plugin {
   return {
     name: "scry",
@@ -69,6 +81,9 @@ export function scry(): Plugin {
         while (changed.length > 0 && !closed) {
           const files = changed;
           changed = [];
+          const isInspector = /[\\/]crates[\\/]inspector[\\/]/;
+          if (files.some((file) => file === "everything.rs" || isInspector.test(file)))
+            await inspector();
           // The app then offers to restart the engine.
           if (!(await cargo(...only("build", "scry-engine")))) continue;
           // Of the crates, the app and the page only use the protocol.
