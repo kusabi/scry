@@ -324,6 +324,22 @@ impl Process {
         }
     }
 
+    /// Where the code of a module starts. That differs: programs made with .NET leave a gap after their header.
+    /// Where the module itself starts, if none of it can be run.
+    pub fn code_start(&self, module: &Module) -> u64 {
+        let mut at = module.base;
+        while at < module.base.saturating_add(module.size) {
+            if self.is_code(at) {
+                return at;
+            }
+            match self.pages(at).and_then(|pages| pages.base.checked_add(pages.size)) {
+                Some(next) if next > at => at = next,
+                _ => break,
+            }
+        }
+        module.base
+    }
+
     /// Whether a place is plain data: memory that can be written and not run. And where the memory starts that was
     /// asked for in one piece with it.
     pub fn kind_of(&self, address: u64) -> Option<(bool, u64)> {
@@ -586,6 +602,21 @@ mod tests {
     use super::*;
     use std::sync::mpsc::channel;
     use std::time::Duration;
+
+    /// A header, a gap and then the code, as Windows lays out a program made with .NET.
+    #[test]
+    fn code_starts_after_a_gap() {
+        let process = Process::open(std::process::id()).unwrap();
+        let commit = |at: u64, protect| unsafe { VirtualAlloc(at as *const c_void, 0x1000, MEM_COMMIT, protect) };
+        let base = unsafe { VirtualAlloc(std::ptr::null(), 0x4000, MEM_RESERVE, PAGE_NOACCESS) } as u64;
+        assert_ne!(base, 0);
+        let module = Module { name: "made up.exe".into(), path: String::new(), base, size: 0x4000 };
+        assert!(!commit(base, PAGE_READONLY).is_null());
+        assert_eq!(process.code_start(&module), base, "it has no code");
+        assert!(!commit(base + 0x2000, PAGE_EXECUTE_READ).is_null());
+        assert_eq!(process.code_start(&module), base + 0x2000);
+        unsafe { VirtualFree(base as *mut c_void, 0, MEM_RELEASE) };
+    }
 
     /// Asking a window of our own program for its title waits for the thread that owns it. Ours may be
     /// waiting for whoever lists the programs, and then neither goes on.

@@ -11,6 +11,8 @@ pub struct ModuleRow {
     pub name: String,
     pub base: Address,
     pub size: u64,
+    /// Where its code starts, or the module itself if it has none.
+    pub code: Address,
 }
 
 /// The memory around an address: the pages from its own on that are alike.

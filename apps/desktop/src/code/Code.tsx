@@ -10,7 +10,6 @@ import { useCommands } from "../commands";
 import { type Act, ask, openWindow } from "../engine";
 import { goTo } from "../go";
 import { Headings, useColumns } from "../Headings";
-import { hex } from "../memory/format";
 import { openContextMenu } from "../openContextMenu";
 import type { CodeLine, Status, StepKind } from "../protocol";
 import { useHandlers } from "../useHandlers";
@@ -23,8 +22,6 @@ import { replaceWithNothing, spaced } from "./patching";
 import { useLineSelection } from "./useLineSelection";
 import { useListing } from "./useListing";
 
-/** Where the code of a program nearly always starts, from the start of its file. */
-const CODE_START = 0x1000n;
 /** The same one each time, or the listing would be drawn again. */
 const NONE: CodeLine[] = [];
 
@@ -98,8 +95,7 @@ export function Code(props: {
         // The first module is the program itself.
         const [main] = modules;
         if (!main) return;
-        const start = hex(BigInt(`0x${main.base}`) + CODE_START);
-        setVisited((all) => (all.length ? all : [start]));
+        setVisited((all) => (all.length ? all : [main.code]));
       },
       (error) => old || setMessage(String(error)),
     );

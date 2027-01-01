@@ -143,7 +143,11 @@ export type ModuleRow = {
 /**
  * File name, like `game.exe`.
  */
-name: string, base: Address, size: number, };
+name: string, base: Address, size: number, 
+/**
+ * Where its code starts, or the module itself if it has none.
+ */
+code: Address, };
 
 /**
  * The memory around an address: the pages from its own on that are alike.

@@ -111,4 +111,5 @@ fn modules_are_listed_with_the_program_first() {
     let show = testbed.address("show");
     let base = modules[0].base.0;
     assert!(show >= base && show < base + modules[0].size);
+    assert!(!listing(&engine, modules[0].code, 0, 20).is_empty(), "its code can be shown");
 }

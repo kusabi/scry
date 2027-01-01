@@ -179,11 +179,12 @@ impl Engine {
             R::Detach { keep_patches } => self.leave(keep_patches),
             R::Modules => {
                 let session = self.session();
-                process(&session)?;
+                let process = process(&session)?;
                 let row = |m: &scry_core::process::Module| ModuleRow {
                     name: m.name.clone(),
                     base: Address(m.base),
                     size: m.size,
+                    code: Address(process.code_start(m)),
                 };
                 Ok(Reply::Modules(session.modules.iter().map(row).collect()))
             }

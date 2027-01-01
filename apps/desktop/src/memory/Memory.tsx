@@ -23,8 +23,6 @@ import { useBytes } from "./useBytes";
 const ROW = 23;
 /** Most bytes that can be selected at once, as the engine takes no more. */
 const MOST = 4096n;
-/** Where the code of a program nearly always starts, from the start of its file. */
-const CODE_START = 0x1000n;
 /** Most entries that one "Add to table" makes. */
 const MOST_ADDED = 100;
 
@@ -104,7 +102,7 @@ export function Memory(props: {
       // The first module is the program.
       ([main]) => {
         if (old || !main) return;
-        const start = BigInt(`0x${main.base}`) + CODE_START;
+        const start = BigInt(`0x${main.code}`);
         setTop((top) => top ?? start);
       },
       (error) => old || setMessage(String(error)),
