@@ -68,6 +68,7 @@ pub(crate) struct Changes {
     pub base: u64,
     pub names: HashMap<String, Option<u64>>,
     pub held: Vec<(NodeId, Vec<u8>)>,
+    pub speed: Option<f64>,
 }
 
 pub(crate) struct Wish {
@@ -92,6 +93,8 @@ pub(crate) struct Before {
     names: Vec<(String, Option<u64>, Option<u64>)>,
     /// Held values, as they were.
     held: Vec<(NodeId, Option<Vec<u8>>)>,
+    /// The game speed, as it was and as it is now.
+    speed: Option<(f64, f64)>,
 }
 
 impl Before {
@@ -139,9 +142,10 @@ impl World {
     /// What was done to the table so far, to be handed over.
     pub fn take_changes(&mut self) -> Changes {
         let names = self.block.as_ref().map(|b| b.names.clone()).unwrap_or_default();
-        let Some(records) = &mut self.records else { return Changes { names, ..Changes::default() } };
+        let speed = self.writing.speed.take();
+        let Some(records) = &mut self.records else { return Changes { names, speed, ..Changes::default() } };
         let (edits, held) = (std::mem::take(&mut records.edits), std::mem::take(&mut records.held));
-        Changes { edits, base: records.base, names, held }
+        Changes { edits, base: records.base, names, held, speed }
     }
 }
 
@@ -195,6 +199,11 @@ impl Session {
                 }
                 before.names.push((name, was, at));
             }
+        }
+        if let Some(speed) = changes.speed {
+            let was = before.speed.map_or_else(|| self.speed(), |(was, _)| was);
+            self.set_speed(speed)?;
+            before.speed = Some((was, self.speed()));
         }
         if !changes.edits.is_empty() {
             let first = self.table.revision();
@@ -283,6 +292,12 @@ impl Session {
                     None => _ = self.registered.remove(&name),
                 }
             }
+        }
+        if let Some((was, now)) = before.speed
+            && self.speed() == now
+            && let Err(e) = self.set_speed(was)
+        {
+            self.warn(format!("{}: the game's speed was not put back: {e}", attempt.name));
         }
         if let Some((_, last)) = before.table {
             if self.table.revision() == last && self.would_lose(&Action::Undo).is_empty() {

@@ -241,6 +241,27 @@ fn a_function_of_another_script_names_the_one_to_turn_on() {
     }
     let error = g.fails("nobody_makes_this()");
     assert!(error.contains("turn that one on first"), "{error}");
-    let error = g.fails("openProcess('a.exe')");
-    assert!(error.contains("openProcess, which Scry does not have yet"), "{error}");
+    let error = g.fails("createForm()");
+    assert!(error.contains("createForm, which Scry does not have yet"), "{error}");
+}
+
+#[test]
+fn processes_are_only_told_about_and_menus_do_nothing() {
+    let mut g = start();
+    let pid = std::process::id();
+    let own = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_uppercase();
+    g.run(&format!(
+        "assert(openProcess('{own}') and openProcess({pid}))
+         assert(not openProcess('explorer.exe') and not openProcess(4))
+         assert(getOpenedProcessID() == {pid})
+         assert(getProcessIDFromProcessName('{own}') == {pid})
+         assert(math.type(getProcessIDFromProcessName('System')) == 'integer')
+         assert(getProcessIDFromProcessName('no such program.exe') == nil)
+         local parent = getMainForm().Edit3 or getMainForm().Menu.Items
+         local item = createMenuItem(parent)
+         item.Caption, item.OnClick = 'Compact', function() end
+         parent.add(item)
+         assert(parent.Count == 1 and parent[0].Caption == 'Compact')
+         getMainForm().Panel4.Visible = false"
+    ));
 }

@@ -2,7 +2,8 @@
 
 use scry_core::Memory;
 use scry_core::process::Process;
-use scry_session::{Action, Session};
+use scry_session::{Action, LuaRule, Session};
+use scry_table::Place;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -77,4 +78,52 @@ fn it_begins_when_asked_and_ends_with_us() {
     drop(game);
     s.apply(Action::Detach).unwrap();
     assert!(s.messages.iter().all(|m| !m.is_error), "a game that has ended needs nothing");
+}
+
+#[test]
+fn lua_sets_it_once_allowed_and_a_failed_script_puts_it_back() {
+    let game = Game::start();
+    let mut s = Session::default();
+    s.apply(Action::Attach(game.0.id())).unwrap();
+
+    let turn = |s: &mut Session, name: &str, code: &str| {
+        let (description, place) = (name.to_string(), Place::Inside(None));
+        let text = format!("[ENABLE]\nluacall({code})\n[DISABLE]\nluacall(speedhack_setSpeed(1))\n");
+        s.apply(Action::AddWrittenScript { description, text, place }).unwrap();
+        let entry = s.table.all_entries().into_iter().rfind(|e| s.table.description(*e) == name).unwrap();
+        s.turn_error = None;
+        s.apply(Action::Freeze { entry, on: true }).unwrap();
+        while s.is_turning() && s.question().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            s.poll();
+        }
+        entry
+    };
+
+    s.consent.rule = LuaRule::Ask;
+    turn(&mut s, "asks", "speedhack_setSpeed(3)");
+    let question = s.question().expect("a question");
+    assert_eq!(question.writes, ["speedhack_setSpeed"]);
+    let id = question.id;
+    assert_eq!(s.speed(), 1.0);
+    s.apply(Action::AnswerLua { id, yes: false }).unwrap();
+
+    s.consent.rule = LuaRule::Always;
+    turn(&mut s, "fails", "(function() speedhack_setSpeed(3) error('no') end)()");
+    assert!(s.turn_error.is_some());
+    assert_eq!(s.speed(), 1.0);
+
+    // The same when it fails after its Lua is through.
+    turn(&mut s, "fails later", "speedhack_setSpeed(3))\nnowhere+10:\ndb 90\n//(");
+    assert!(s.turn_error.is_some());
+    assert_eq!(s.speed(), 1.0);
+
+    let entry = turn(&mut s, "fast", "speedhack_setSpeed(3)");
+    assert_eq!((s.turn_error.clone(), s.speed()), (None, 3.0));
+    s.apply(Action::Freeze { entry, on: false }).unwrap();
+    while s.is_turning() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        s.poll();
+    }
+    assert_eq!(s.speed(), 1.0);
 }

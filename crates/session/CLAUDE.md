@@ -22,6 +22,10 @@ Decided by the human:
 - Tables come from strangers. Lua that only reads runs unasked. Before Lua writes to the program or the table, the user sees all the code that will run and allows it. When to ask is a setting, and the default is always.
 - A yes is for exactly the code that was shown. A new way into code (a callback, a timer) has to go through the hook on calls in `lua/consent.rs`, and a new function that writes goes into `WRITERS`.
 - Files, programs and the network stay closed, also after a yes.
+- Decided by the human: scripts get stand-ins for menus and for `openProcess` that do nothing outside (the latter only
+  answers for the attached game), and a true answer about the process id of any name.
+- Not for now, decided by the human: windows made by scripts, `compileCS`, `{$c}`, writing the clipboard.
+  `decodeFunction` stays refused.
 - Turning something off runs its Lua without asking, so that nothing is left on because of a question.
 - When a script fails, what its Lua wrote is put back.
 - The table's own script can only read. A change to it starts it over, but not while scripts are on.
