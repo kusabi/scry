@@ -341,7 +341,7 @@ fn known_from(info: &Table) -> mlua::Result<(HashMap<String, u64>, Vec<u64>)> {
 
 fn assemble_check(lua: &Lua, (text, enable, _): (LuaString, Option<bool>, Value)) -> mlua::Result<MultiValue> {
     // Its searches could hold up the window for long.
-    change(lua, |w| w.block.is_some().then_some(()).ok_or("autoAssembleCheck is only for cheats".to_string()))?;
+    change(lua, |w| w.block.is_some().then_some(()).ok_or("autoAssembleCheck cannot be used here".to_string()))?;
     let section = if enable.unwrap_or(true) { Section::Enable } else { Section::Disable };
     match run(lua, &text.to_string_lossy(), section, &Traces::default(), true)? {
         Ok(_) => Ok(MultiValue::from_vec(vec![Value::Boolean(true)])),

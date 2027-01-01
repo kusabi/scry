@@ -7,6 +7,8 @@
 //! - A yes is for exactly this code. It is worked out again right before it runs.
 //! - Nothing that a table holds gets at the setting or at what was allowed before.
 //!
+//! The table's own script is asked about as a whole before it runs at all, as tables expect, whatever it does.
+//!
 //! Turning a cheat off never asks, whatever its Lua does: it would stay on because of a question.
 //!
 //! Blocks that only read run without a question. One that turns out to write is stopped before it does, is asked
@@ -16,6 +18,7 @@ use crate::Session;
 use crate::lua::block::words;
 use crate::lua::code::SharedRunning;
 use crate::lua::table_script::{State, TABLE_CHUNK};
+use crate::lua::timers::TABLE_MAIN;
 use crate::lua::write::{Note, Shared, WRITERS};
 use crate::script::{Attempt, Turn};
 use mlua::{Table, Value};
@@ -313,7 +316,7 @@ impl Session {
             _ => {
                 self.consent.asked += 1;
                 let (id, entry, name) = (self.consent.asked, attempt.entry, attempt.name.clone());
-                let is_timer = attempt.timer.is_some();
+                let is_timer = attempt.timer.is_some_and(|id| id != TABLE_MAIN);
                 attempt.question = Some(Question { id, entry, name, is_timer, parts, writes, code });
             }
         }

@@ -19,7 +19,7 @@ Decided by the human:
 
 ## Lua
 
-- Tables come from strangers. Lua that only reads runs unasked. Before Lua writes to the program or the table, the user sees all the code that will run and allows it. When to ask is a setting, and the default is always.
+- Tables come from strangers. Lua of a cheat that only reads runs unasked. Before Lua writes to the program or the table, the user sees all the code that will run and allows it. When to ask is a setting, and the default is always.
 - A yes is for exactly the code that was shown. A new way into code (a callback, a timer) has to go through the hook on calls in `lua/consent.rs`, and a new function that writes goes into `WRITERS`.
 - Files, programs and the network stay closed, also after a yes.
 - Decided by the human: scripts get stand-ins for menus and for `openProcess` that do nothing outside (the latter only
@@ -28,7 +28,9 @@ Decided by the human:
   `decodeFunction` stays refused.
 - Turning something off runs its Lua without asking, so that nothing is left on because of a question.
 - When a script fails, what its Lua wrote is put back.
-- The table's own script can only read. A change to it starts it over, but not while scripts are on.
+- Decided by the human: the table's own script asks to run when the table is opened, as tables expect, and then may do
+  what the Lua of a cheat may. AI's choices: it asks even when it only reads, its timers go on in the next game, and a
+  change to it starts it over (with a new question), but not while scripts are on.
 - What is missing is listed in `lua/not_yet.txt` and fails by name.
 
 ## Names as addresses

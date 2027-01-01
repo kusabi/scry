@@ -10,7 +10,7 @@
 use crate::lua::block::{Done, Job, run_task};
 use crate::lua::boxes::Shown;
 use crate::lua::records::{RecordEdit, Records};
-use crate::lua::table_script::{State, World};
+use crate::lua::table_script::{Named, State, World};
 use crate::lua::write::{Note, Shared, Writing, change};
 use crate::script::{Attempt, Turn};
 use crate::{Action, EntryKind, Session};
@@ -53,7 +53,8 @@ pub(crate) struct Desk {
 pub(crate) struct Task {
     pub job: Job,
     pub progress: Arc<Progress>,
-    pub process: Arc<Process>,
+    /// Only the table's own script runs without one.
+    pub process: Option<Arc<Process>>,
     pub notes: Shared<Note>,
     pub desk: Desk,
     /// When it runs while another one waits.
@@ -69,6 +70,8 @@ pub(crate) struct Changes {
     pub names: HashMap<String, Option<u64>>,
     pub held: Vec<(NodeId, Vec<u8>)>,
     pub speed: Option<f64>,
+    /// What the table's own script named.
+    pub named: Option<Named>,
 }
 
 pub(crate) struct Wish {
@@ -143,9 +146,10 @@ impl World {
     pub fn take_changes(&mut self) -> Changes {
         let names = self.block.as_ref().map(|b| b.names.clone()).unwrap_or_default();
         let speed = self.writing.speed.take();
-        let Some(records) = &mut self.records else { return Changes { names, speed, ..Changes::default() } };
+        let named = self.named();
+        let Some(records) = &mut self.records else { return Changes { names, speed, named, ..Changes::default() } };
         let (edits, held) = (std::mem::take(&mut records.edits), std::mem::take(&mut records.held));
-        Changes { edits, base: records.base, names, held, speed }
+        Changes { edits, base: records.base, names, held, speed, named }
     }
 }
 
@@ -199,6 +203,11 @@ impl Session {
                 }
                 before.names.push((name, was, at));
             }
+        }
+        if let Some(named) = changes.named
+            && let Some(script) = &mut self.table_script
+        {
+            self.names_revision += u64::from(script.hear(named));
         }
         if let Some(speed) = changes.speed {
             let was = before.speed.map_or_else(|| self.speed(), |(was, _)| was);

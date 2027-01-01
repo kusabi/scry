@@ -128,6 +128,7 @@ fn the_table_script_can_name_places() {
         t.Enabled = true";
     let (address, description, var_type) = ("MY_gold".to_string(), "Gold".into(), "4 Bytes".into());
     s.apply(Action::AddAddress { address, description, var_type, place: Place::Inside(None) }).unwrap();
+    s.consent.rule = LuaRule::Always;
     s.apply(Action::SetTableText { part: TableText::LuaScript, text: script.into() }).unwrap();
     let start = Instant::now();
     while !s.messages.iter().any(|m| m.text.contains("Table script")) {

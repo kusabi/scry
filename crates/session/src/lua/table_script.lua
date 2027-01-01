@@ -1,6 +1,5 @@
 -- The part of the original's Lua that is easier to say in Lua. `native` holds what Rust gives us.
 local native = ...
-local timers = {}
 
 -- Lua's own, but none of them can keep the processor busy where a limit on instructions does not count: that is in
 -- C and while a table is thrown away. What a script changes in `string` and `table` later on does not reach us.
@@ -38,7 +37,6 @@ function xpcall(f, handler, ...)
   end
   return in_time(xpcall_(f, look, ...))
 end
-local safe = pcall
 
 -- One that was started earlier goes on in the middle of a function, which nobody sees being called.
 local born, create_ = setmetatable_({}, { __mode = "k" }), coroutine.create
@@ -221,18 +219,12 @@ for _, name in ipairs { "io", "os", "debug" } do
   })
   _G[name] = missing[name]
 end
--- Those of cheats are in `lua/timers.rs`: `createTimer(owner, enabled)`, or `createTimer(time, f, ...)` to run once.
+-- See `lua/timers.rs`: `createTimer(owner, enabled)`, or `createTimer(time, f, ...)` to run once.
 function createTimer(owner, enabled, ...)
-  if native.is_in_block() then
-    if type(owner) ~= "number" then return native.timer(enabled ~= false) end
-    local run, values = enabled, table.pack(...)
-    if type(run) ~= "function" then error("createTimer: a function is needed", 2) end
-    return native.timer(true, math.floor(owner), function() run(unpack(values, 1, values.n)) end)
-  end
-  local timer = { Interval = 1000, Enabled = enabled ~= false, due = 0 }
-  function timer.destroy() timers[timer] = nil end
-  timers[timer] = true
-  return timer
+  if type(owner) ~= "number" then return native.timer(enabled ~= false) end
+  local run, values = enabled, table.pack(...)
+  if type(run) ~= "function" then error("createTimer: a function is needed", 2) end
+  return native.timer(true, math.floor(owner), function() run(unpack(values, 1, values.n)) end)
 end
 
 -- Places in the game with these bytes: a pattern, or numbers one by one.
@@ -433,28 +425,10 @@ function print(...)
   native.say(concat_(parts, "\t"))
 end
 
--- Runs the timers whose time has come. `all`: the game is another one, so do not wait.
-local function tick(now, all)
-  local due = {}
-  for timer in pairs(timers) do
-    if timer.Enabled and type(timer.OnTimer) == "function" and (all or now >= timer.due) then due[#due + 1] = timer end
-  end
-  for _, timer in ipairs(due) do
-    if timers[timer] then
-      timer.due = now + timer.Interval
-      local ok, problem = safe(timer.OnTimer, timer)
-      if not ok and timer.problem ~= problem then
-        timer.problem = problem
-        native.say(tostring(problem))
-      end
-    end
-  end
-end
-
 -- For the table's own script only.
 for _, name in ipairs {
   "saveTable", "registerCustomTypeLua", "getStructureCount", "getStructure",
 } do
   missing[name] = _G[name]
 end
-return tick, missing, customs
+return missing, customs

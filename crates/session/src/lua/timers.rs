@@ -4,6 +4,9 @@
 //! turning it off, deleting it, another table and another game all end it, and the user can stop it by itself. So
 //! nothing goes on that nobody sees, which the original does not care about.
 //!
+//! Those of the table's own script (`TableRun`) run the same way for as long as the table is open, also without a game,
+//! and so does that script itself: as [`TABLE_MAIN`], once.
+//!
 //! Lua can only be used by one, so timers take turns with the Lua of cheats, which goes first. The one that has waited
 //! longest is next, and none waits twice: what it missed is left out. Each time it runs on a thread of its own, just as
 //! a block does (`lua/block.rs`), with the same leave: the user's yes to exactly this code. Other code is asked about.
@@ -15,13 +18,13 @@ use crate::lua::block::{Ended, Job, Work};
 use crate::lua::code::wait;
 use crate::lua::consent::Leave;
 use crate::lua::records::{is_true, method, refuse, text, whole};
-use crate::lua::table_script::{State, World, plain};
+use crate::lua::table_script::{State, TABLE_CHUNK, World, plain};
 use crate::lua::turns::Before;
 use crate::lua::write::change;
 use crate::script::{Attempt, Turn};
 use crate::{LuaRule, Session};
 use mlua::{AnyUserData, Function, IntoLua, Lua, MetaMethod, MultiValue, UserData, UserDataMethods, Value};
-use scry_core::script::Section;
+use scry_core::script::{Section, Traces};
 use scry_table::NodeId;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -41,6 +44,11 @@ const MOST_TOLD: usize = 50;
 /// Whoever turns a cheat off waits this long for a timer, and then ends it.
 const PATIENCE: Duration = Duration::from_secs(1);
 
+/// Not a timer: the table's own script, from its start.
+pub(crate) const TABLE_MAIN: u64 = 0;
+/// Of one run of a timer of the table's script, which often looks through a lot.
+pub(crate) const TABLE_LIMIT: Duration = Duration::from_secs(10);
+
 #[derive(Clone)]
 pub(crate) struct Timer {
     /// See `On::number`. 0: of a check, where none runs.
@@ -56,6 +64,14 @@ pub(crate) struct Timer {
 impl Timer {
     fn is_running(&self) -> bool {
         self.enabled && self.interval > 0 && self.run.is_some()
+    }
+
+    pub fn is_of(&self, owner: u64) -> bool {
+        self.owner == owner
+    }
+
+    pub fn hurry(&mut self) {
+        self.due = Instant::now();
     }
 
     fn wait(&self) -> Duration {
@@ -189,8 +205,7 @@ fn sleep(lua: &Lua, time: Value) -> mlua::Result<()> {
 
 pub(crate) fn setup(lua: &Lua, native: &mlua::Table) -> mlua::Result<()> {
     native.set("timer", lua.create_function(create)?)?;
-    native.set("sleep", lua.create_function(sleep)?)?;
-    native.set("is_in_block", lua.create_function(|lua, ()| change(lua, |w| Ok(w.block.is_some())))?)
+    native.set("sleep", lua.create_function(sleep)?)
 }
 
 impl World {
@@ -218,7 +233,7 @@ impl World {
 
 /// Runs a timer once. Lua is set up for it by now. Returns what went wrong.
 pub(crate) fn run_timer(state: &State, id: u64, leave: &Leave) -> Option<String> {
-    let run = state.world(|w| {
+    state.world(|w| {
         w.writing.may = !matches!(leave, Leave::None);
         w.writing.only = match leave {
             Leave::For(allowed) => {
@@ -227,12 +242,21 @@ pub(crate) fn run_timer(state: &State, id: u64, leave: &Leave) -> Option<String>
             }
             _ => None,
         };
-        let timer = w.timers.get(&id)?;
-        Some((timer.run.clone()?, timer.is_once))
     });
-    let (run, is_once) = run.flatten()?;
     let start = Instant::now();
-    let result = run.call::<()>(Handle(id));
+    let (result, is_once) = if id == TABLE_MAIN {
+        let first = |w: &World| w.lines.get(TABLE_CHUNK).map_or(0, |line| line - 1);
+        let code = |w: &mut World| Some("\n".repeat(first(w)) + &w.chunks.get(TABLE_CHUNK)?.1);
+        let chunk = state
+            .lua
+            .load(state.world(code).flatten()?)
+            .set_name(format!("={TABLE_CHUNK}"))
+            .set_mode(mlua::chunk::ChunkMode::Text);
+        (chunk.exec(), false)
+    } else {
+        let (run, is_once) = state.world(|w| w.timers.get(&id).map(|t| (t.run.clone(), t.is_once))).flatten()?;
+        (run?.call::<()>(Handle(id)), is_once)
+    };
     state.world(|w| {
         // One that has to wait for the user runs again.
         if w.writing.halt.is_some() {
@@ -327,15 +351,55 @@ impl Session {
         }
     }
 
+    /// Of cheats. Those of the table's own script go on with the next game.
     pub(crate) fn end_all_timers(&mut self) {
-        self.timers = Timers::default();
+        let table = self.table_run.as_ref().map(|t| t.number);
+        let mut old = std::mem::take(&mut self.timers);
+        self.timers.run = old.run.take_if(|a| Some(a.number) == table);
+        old.asks.retain(|a| Some(a.number) == table);
+        old.known.retain(|t| Some(t.owner) == table);
+        (self.timers.asks, self.timers.known, self.timers.since) = (old.asks, old.known, old.since);
         if let Some(script) = &mut self.table_script {
-            script.change(|w| w.timers.clear());
+            script.change(World::end_cheat_timers);
         }
     }
 
-    pub(crate) fn has_timers(&self) -> bool {
-        !self.timers.known.is_empty()
+    /// Whether there are any but those of this one.
+    pub(crate) fn has_timers(&self, but: Option<u64>) -> bool {
+        self.timers.known.iter().any(|t| Some(t.owner) != but)
+    }
+
+    fn is_table(&self, number: u64) -> bool {
+        self.table_run.as_ref().is_some_and(|t| t.number == number)
+    }
+
+    /// The table's own script or one of its timers is at it.
+    pub(crate) fn is_table_running(&self) -> bool {
+        self.timers.run.as_ref().is_some_and(|run| self.is_table(run.number))
+    }
+
+    /// The table's script is about to run, or does for the first time. Cheats may need what it makes.
+    pub fn is_table_script_starting(&self) -> bool {
+        self.table_run.as_ref().is_some_and(|t| t.is_next)
+            || self.timers.run.as_ref().is_some_and(|a| a.timer == Some(TABLE_MAIN))
+    }
+
+    pub(crate) fn wait_for_answer(&mut self, attempt: Attempt) {
+        self.timers.asks.push(attempt);
+    }
+
+    /// Once it is allowed and Lua is there.
+    pub(crate) fn run_table_script(&mut self) {
+        let next = self.table_run.as_ref().filter(|t| t.is_next).map(|t| t.number);
+        if let Some(number) = next
+            && self.timers.run.is_none()
+            && self.lua_is_home()
+        {
+            self.start_timer(TABLE_MAIN, number);
+            if let Some(run) = &mut self.table_run {
+                run.is_next = self.timers.run.is_none();
+            }
+        }
     }
 
     /// Those of entries that are no longer in the table: nobody could see or stop them.
@@ -382,7 +446,7 @@ impl Session {
         let is_asking = |number: u64| self.timers.asks.iter().any(|a| a.number == number);
         let is_free = move |t: &&Known| {
             let on = self.scripts.iter().find(|on| on.number == t.owner);
-            on.is_some_and(|on| !busy.contains(&on.entry)) && !is_asking(t.owner)
+            (self.is_table(t.owner) || on.is_some_and(|on| !busy.contains(&on.entry))) && !is_asking(t.owner)
         };
         self.timers.known.iter().filter(is_free)
     }
@@ -406,13 +470,18 @@ impl Session {
                 }
                 return;
             }
-            if self.is_lua_wanted() && self.timers.since.is_some_and(|s| s.elapsed() > PATIENCE) {
+            let is_main = attempt.timer == Some(TABLE_MAIN);
+            if !is_main && self.is_lua_wanted() && self.timers.since.is_some_and(|s| s.elapsed() > PATIENCE) {
                 attempt.cancel();
             }
             self.timers.run = Some(attempt);
             return;
         }
         if self.turns.iter().any(Turn::is_timer) || !self.lua_is_home() {
+            return;
+        }
+        self.run_table_script();
+        if self.timers.run.is_some() {
             return;
         }
         self.look_at_timers();
@@ -444,12 +513,19 @@ impl Session {
     }
 
     fn start_timer(&mut self, id: u64, number: u64) {
-        let Some(on) = self.scripts.iter().find(|on| on.number == number) else { return };
-        let mut attempt = Attempt::new(self.name_of(on), &on.text, Section::Enable, on.traces.clone());
+        let (mut attempt, text, leave) = if let Some(run) = self.table_run.as_ref().filter(|t| t.number == number) {
+            let mut attempt = Attempt::new("Table script".into(), &run.code, Section::Enable, Traces::default());
+            attempt.assembled = run.assembled.clone();
+            (attempt, run.code.clone(), run.leave.clone())
+        } else {
+            let Some(on) = self.scripts.iter().find(|on| on.number == number) else { return };
+            let mut attempt = Attempt::new(self.name_of(on), &on.text, Section::Enable, on.traces.clone());
+            (attempt.entry, attempt.assembled) = (Some(on.entry), on.assembled.clone());
+            (attempt, on.text.clone(), on.leave.clone())
+        };
         let is_free = self.consent.rule == LuaRule::Always;
-        attempt.leave = if is_free { Leave::Any } else { on.leave.clone() };
-        (attempt.entry, attempt.number, attempt.timer) = (Some(on.entry), number, Some(id));
-        attempt.assembled = on.assembled.clone();
+        attempt.leave = if is_free { Leave::Any } else { leave };
+        (attempt.number, attempt.timer) = (number, Some(id));
         attempt.before = Before::since(self.timers.table);
         let job = Job {
             entry: attempt.entry,
@@ -457,12 +533,12 @@ impl Session {
             section: Section::Enable,
             blocks: Vec::new(),
             later: Vec::new(),
-            work: Work::default(),
+            work: Work { is_table: self.is_table(number), ..Work::default() },
             leave: attempt.leave.clone(),
             extra: Vec::new(),
             number,
-            assembled: on.assembled.clone(),
-            timer: Some((id, on.text.clone())),
+            assembled: attempt.assembled.clone(),
+            timer: Some((id, text)),
         };
         match self.run_blocks(job) {
             Ok(None) => return,
@@ -497,11 +573,17 @@ impl Session {
                 for text in work.said {
                     self.tell_once(number, &attempt.name, text, false);
                 }
-                if let Some(problem) = changed.err().into_iter().chain(problem).next() {
+                let problem = changed.err().into_iter().chain(problem).next();
+                if let Some(problem) = &problem
+                    && attempt.timer == Some(TABLE_MAIN)
+                {
+                    self.warn(format!("The table's Lua script stopped: {problem}"));
+                } else if let Some(problem) = problem {
                     self.tell_once(number, &attempt.name, format!("its timer: {problem}"), true);
                 }
                 self.keep(&attempt, journal);
             }
+            Ok(Some(Ended::Asks(asked))) if self.is_table(number) => self.ask_for_table(attempt, asked),
             Ok(Some(Ended::Asks(asked))) => match self.ask(&mut attempt, asked) {
                 Ok(()) if attempt.question.is_some() => self.timers.asks.push(attempt),
                 Ok(()) => self.allow(number, attempt.leave.clone()),
@@ -525,6 +607,10 @@ impl Session {
             on.assembled = assembled;
             return;
         }
+        if let Some(run) = self.table_run.as_mut().filter(|t| t.number == attempt.number) {
+            run.assembled = assembled;
+            return;
+        }
         // It turned its own cheat off, and that knew nothing of what it had done just before. The rest has been put
         // back, and may be there again by now: the cheat may be on once more.
         assembled.forget(&attempt.assembled);
@@ -542,7 +628,14 @@ impl Session {
         let Some(question) = attempt.question.take() else { return true };
         if yes {
             let leave = self.said_yes(question);
-            self.allow(attempt.number, leave);
+            match self.is_table(attempt.number) {
+                true => self.allow_table(attempt.timer == Some(TABLE_MAIN), leave),
+                false => self.allow(attempt.number, leave),
+            }
+        } else if self.is_table(attempt.number) {
+            self.end_timers(attempt.number);
+            self.end_table_run();
+            self.say("The table's Lua script does not run", false);
         } else {
             self.end_timers(attempt.number);
             self.say(format!("{}: its timers were stopped. It is still on", question.name), false);
@@ -551,11 +644,13 @@ impl Session {
     }
 
     /// It goes for turning the cheat off too.
-    fn allow(&mut self, number: u64, leave: Leave) {
-        let Some(on) = self.scripts.iter_mut().find(|on| on.number == number) else { return };
+    pub(crate) fn allow(&mut self, number: u64, leave: Leave) {
+        let of_cheat = self.scripts.iter_mut().find(|on| on.number == number).map(|on| &mut on.leave);
+        let of_table = self.table_run.as_mut().filter(|t| t.number == number).map(|t| &mut t.leave);
+        let Some(now) = of_cheat.or(of_table) else { return };
         if let Leave::For(more) = leave {
             // What was allowed before still is.
-            on.leave = Leave::For(match &on.leave {
+            *now = Leave::For(match &*now {
                 Leave::For(before) => Arc::new(before.union(&more).cloned().collect()),
                 _ => more,
             });

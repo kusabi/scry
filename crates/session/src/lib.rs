@@ -621,6 +621,8 @@ pub struct Session {
     registered: HashMap<String, u64>,
     /// The table's Lua script while it runs, with the names and comments it gave.
     table_script: Option<lua::table_script::TableScript>,
+    /// That script itself, from the question whether it may run.
+    table_run: Option<lua::table_script::TableRun>,
     /// The table's revision that was last looked at, and the Lua source the script was started with.
     table_lua: (u64, Option<String>),
     /// Goes up when that script names something else.
@@ -935,6 +937,7 @@ impl Session {
             Action::LetGo => {
                 self.drop_turns();
                 self.console.stop();
+                self.end_table_run();
                 self.end_all_timers();
                 // What its Lua has written by now is put back by a thread that the program must not end without.
                 let start = Instant::now();
@@ -1093,6 +1096,10 @@ impl Session {
     }
 
     fn detach(&mut self) {
+        if let Some(run) = &mut self.table_run {
+            let assembled = std::mem::take(&mut run.assembled);
+            self.put_back_table(assembled);
+        }
         self.cancel_scan();
         // Addresses of a process that is gone mean nothing in the next one.
         self.scan = ScanState::default();
@@ -1316,6 +1323,7 @@ impl Session {
         self.frozen.clear();
         self.active_groups.clear();
         self.turns.clear();
+        self.end_table_run();
         self.end_all_timers();
         if !self.scripts.is_empty() {
             let text = format!("{} scripts of the last table stay on until the game ends", self.scripts.len());

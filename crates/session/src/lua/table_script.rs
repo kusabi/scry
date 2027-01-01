@@ -1,19 +1,19 @@
 //! The table's own Lua script: it names places in the game that move every time it runs.
 //!
-//! It can read the game and give names and comments, nothing else: no files, no programs, no
-//! writing to the game. That is why it may run without asking when a table is opened. Those functions are there only
-//! for cheats that the user has allowed it (`lua/write.rs`).
-//!
-//! The Lua in cheats (`lua/block.rs`) runs in the same state, on a thread of its own: the state is away then.
+//! The user is asked before it runs, each time a table is opened. After a yes it may do what the Lua of a cheat may,
+//! and runs the same way (`lua/block.rs`): on a thread of its own, for which the state is away then. It and its timers
+//! are never undone when they fail, and go on in the next game.
 
 use crate::Session;
 use crate::lua::block::Work;
-use crate::lua::consent::is_chunk;
+use crate::lua::code::Assembled;
+use crate::lua::consent::{Asked, Leave, Part, PartKind, code_of, is_chunk, writers};
 use crate::lua::mono::Mono;
-use crate::lua::records::{List, Records};
-use crate::lua::timers::Timer;
+use crate::lua::records::{List, Records, changes_in};
+use crate::lua::timers::{TABLE_MAIN, Timer};
 use crate::lua::turns::Desk;
 use crate::lua::write::{Halt, Writing};
+use crate::script::Attempt;
 use mlua::debug::DebugEvent;
 use mlua::{Function, HookTriggers, IntoLua, Lua, LuaOptions, MultiValue, StdLib, Table, Value, VmState};
 use scry_core::Memory;
@@ -22,6 +22,7 @@ use scry_core::lua_pattern::{Capture, find, find_plain};
 use scry_core::metadata::Metadata;
 use scry_core::process::{Module, Process};
 use scry_core::scan::Progress;
+use scry_core::script::{Block, Section, Traces};
 use scry_table::Field;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -53,9 +54,10 @@ pub(crate) struct World {
     structures: Vec<(String, Vec<Field>)>,
     names: HashMap<String, u64>,
     remarks: HashMap<u64, Remark>,
-    said: Vec<String>,
     /// Goes up when names or remarks change.
     changes: u64,
+    /// Who the timers of the table's own script belong to, see `TableRun::number`.
+    pub table_number: u64,
     started: Instant,
     pub until: Instant,
     /// The block that runs now, with what it did so far.
@@ -98,6 +100,23 @@ impl World {
         }
     }
 
+    /// What the Lua of a cheat or the console does, which counts later. None for the table's own script.
+    pub fn cheat(&mut self) -> Option<&mut Work> {
+        self.block.as_mut().filter(|b| !b.is_table)
+    }
+
+    /// What the table's script has named by now, for the session: Lua stays away for longer.
+    pub fn named(&self) -> Option<Named> {
+        let is_table = self.block.as_ref().is_some_and(|b| b.is_table);
+        is_table.then(|| Named { names: self.names.clone(), remarks: self.remarks.clone(), changes: self.changes })
+    }
+
+    /// Only those of the table's own script go on in another game.
+    pub fn end_cheat_timers(&mut self) {
+        let table = self.table_number;
+        self.timers.retain(|_, t| t.is_of(table));
+    }
+
     pub fn remark(&mut self, at: u64, is_header: bool, text: String) {
         let remark = self.remarks.entry(at).or_default();
         let part = if is_header { &mut remark.header } else { &mut remark.comment };
@@ -105,6 +124,16 @@ impl World {
             *part = Some(text);
             self.changes += 1;
         }
+    }
+
+    /// What Lua made the comment or header at a place, if it did.
+    pub fn said(&self, at: u64, is_header: bool) -> Option<String> {
+        let now = self.block.as_ref().and_then(|b| b.remarks.iter().rev().find(|r| (r.0, r.1) == (at, is_header)));
+        let before = || {
+            let remark = self.remarks.get(&at)?;
+            if is_header { remark.header.clone() } else { remark.comment.clone() }
+        };
+        now.map(|r| r.2.clone()).or_else(before)
     }
 
     pub fn eval(&self, text: &str) -> Option<u64> {
@@ -174,10 +203,36 @@ impl World {
     }
 }
 
+/// What the table's script named, all of it.
+pub(crate) struct Named {
+    names: HashMap<String, u64>,
+    remarks: HashMap<u64, Remark>,
+    changes: u64,
+}
+
+/// The table's own script, from the question on.
+pub(crate) struct TableRun {
+    /// See `On::number`.
+    pub number: u64,
+    pub code: Arc<str>,
+    pub leave: Leave,
+    /// It is allowed, and runs as soon as Lua is there.
+    pub is_next: bool,
+    /// What it had assembled in this game.
+    pub assembled: Assembled,
+}
+
+/// What the question calls it.
+const THIS_TABLE: &str = "This table";
+
+/// As the Lua of a script, so that it can be shown and compared like that.
+pub(crate) fn block_of(code: &str) -> Block {
+    Block { line: 1, code: code.into() }
+}
+
 /// Lua itself, which one thread at a time can use.
 pub(crate) struct State {
     pub lua: Lua,
-    tick: Function,
     /// What scripts, or only blocks, cannot use yet, by name.
     pub missing: Table,
     /// The types that the table's script made up, by name.
@@ -202,13 +257,11 @@ pub(crate) struct TableScript {
     /// Of the table and the game as the script last saw them.
     seen: Option<(u64, u64)>,
     pid: Option<u32>,
-    /// The game is another one, and the timers do not know yet.
-    is_other: bool,
-    last: Instant,
     /// What its own types showed last, for while Lua is away.
     shown: RefCell<HashMap<(String, u64), String>>,
 }
 
+/// To set up Lua.
 const LIMIT: Duration = Duration::from_secs(3);
 /// For one value of a type that the script made up.
 const LIMIT_CUSTOM: Duration = Duration::from_millis(50);
@@ -312,7 +365,7 @@ fn patterns(lua: &Lua, native: &Table) -> mlua::Result<()> {
     native.set("seek", lua.create_function(seek)?)
 }
 
-fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
+fn setup(lua: &Lua) -> mlua::Result<(Table, Table)> {
     let globals = lua.globals();
     // These could bring in more code than what the table shows.
     for name in ["load", "loadstring", "loadfile", "dofile", "require"] {
@@ -411,7 +464,7 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
         change(lua, &mut |w| {
             let Some(at) = w.place(&at) else { return false };
             let name = name.to_lowercase();
-            if let Some(block) = &mut w.block {
+            if let Some(block) = w.cheat() {
                 if block.names.len() < MOST_NAMES {
                     block.names.insert(name, Some(at));
                 }
@@ -424,7 +477,7 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
     let unregister = move |lua: &Lua, name: String| {
         change(lua, &mut |w| {
             let name = name.to_lowercase();
-            match &mut w.block {
+            match w.cheat() {
                 Some(block) if block.names.len() < MOST_NAMES => {
                     block.names.insert(name, None);
                     false
@@ -443,12 +496,13 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
             }
             change(lua, &mut |w| {
                 let Some(at) = w.place(&at) else { return false };
-                match &mut w.block {
+                let has_room = w.remarks.len() < MOST_NAMES || w.remarks.contains_key(&at);
+                match w.cheat() {
                     Some(block) if block.remarks.len() < MOST_NAMES => {
                         block.remarks.push((at, is_header, text.clone()));
                     }
                     Some(_) => {}
-                    None if w.remarks.len() < MOST_NAMES || w.remarks.contains_key(&at) => {
+                    None if has_room => {
                         w.remark(at, is_header, text.clone());
                     }
                     None => {}
@@ -457,6 +511,13 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
             })
         };
         globals.set(name, lua.create_function(set)?)?;
+    }
+    for (name, is_header) in [("getComment", false), ("getHeader", true)] {
+        let get = move |lua: &Lua, at: Value| {
+            let mut w = lua.app_data_mut::<World>().ok_or_else(|| mlua::Error::runtime("not ready"))?;
+            Ok(w.place(&at).map(|at| w.note(at, is_header)).unwrap_or_default())
+        };
+        globals.set(name, lua.create_function(get)?)?;
     }
 
     let to_string = |lua: &Lua, bytes: Vec<i64>| {
@@ -469,7 +530,12 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
 
     let native = lua.create_table()?;
     native.set("bytes", lua.create_function(to_bytes)?)?;
-    native.set("xml", lua.create_function(move |lua, ()| lua.create_string(&world(lua)?.xml))?)?;
+    let xml = |lua: &Lua, ()| {
+        // Making a text can call the hook, which needs the world for itself.
+        let xml = world(lua)?.xml.clone();
+        lua.create_string(xml)
+    };
+    native.set("xml", lua.create_function(xml)?)?;
     native.set("list", lua.create_userdata(List)?)?;
     native.set("structure_count", lua.create_function(|lua, ()| Ok(world(lua)?.structures.len()))?)?;
     let structure = |lua: &Lua, index: usize| -> mlua::Result<(Option<String>, Vec<Table>)> {
@@ -490,7 +556,7 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
         let text = text.as_bytes();
         let text = plain(&String::from_utf8_lossy(&text[..text.len().min(LONGEST)]));
         change(lua, &mut |w| {
-            let said = w.block.as_mut().map_or(&mut w.said, |b| &mut b.said);
+            let Some(said) = w.block.as_mut().map(|b| &mut b.said) else { return false };
             if said.len() < MOST_SAID {
                 said.push(text.clone());
             }
@@ -501,7 +567,7 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
     native.set("not_yet", NOT_YET)?;
     let deny = move |lua: &Lua, name: String| -> mlua::Result<()> {
         change(lua, &mut |w| {
-            if let Some(block) = &mut w.block {
+            if let Some(block) = w.cheat() {
                 block.denied.get_or_insert(name.clone());
             }
             false
@@ -509,13 +575,13 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
         Err(mlua::Error::runtime(lacks(&name)))
     };
     let not_in_block = move |lua: &Lua, name: String| {
-        let is_in_block = world(lua)?.block.is_some();
+        let is_in_block = world(lua)?.block.as_ref().is_some_and(|b| !b.is_table);
         if is_in_block { deny(lua, name) } else { Ok(()) }
     };
     let only_in_block = |lua: &Lua, name: String| match world(lua)?.block {
         Some(_) => Ok(()),
         // It could hold up the window for long.
-        None => Err(mlua::Error::runtime(format!("{name} is only for cheats, not for the table's own script yet"))),
+        None => Err(mlua::Error::runtime(format!("{name} cannot be used here"))),
     };
     native.set("only_in_block", lua.create_function(only_in_block)?)?;
     native.set("deny", lua.create_function(deny)?)?;
@@ -556,8 +622,8 @@ impl World {
             structures: Vec::new(),
             names: HashMap::new(),
             remarks: HashMap::new(),
-            said: Vec::new(),
             changes: 0,
+            table_number: 0,
             started: now,
             until: now + LIMIT,
             block: None,
@@ -579,9 +645,8 @@ impl State {
         let lua = Lua::new_with(libs, LuaOptions::default())?;
         lua.set_memory_limit(MEMORY)?;
         lua.set_app_data(first);
-        let (tick, missing, customs) = setup(&lua)?;
+        let (missing, customs) = setup(&lua)?;
         // For `State::of`.
-        lua.set_named_registry_value("tick", &tick)?;
         lua.set_named_registry_value("missing", &missing)?;
         lua.set_named_registry_value("customs", &customs)?;
         // A script that never ends must not take the program with it. Nor is code to run that writes and was not shown.
@@ -597,14 +662,13 @@ impl State {
             };
             done.map(|()| VmState::Continue).map_err(mlua::Error::runtime)
         })?;
-        Ok(State { lua, tick, missing, customs })
+        Ok(State { lua, missing, customs })
     }
 
     /// The same again, for what Lua calls.
     pub fn of(lua: &Lua) -> mlua::Result<Self> {
         let get = |name| lua.named_registry_value::<Table>(name);
-        let tick = lua.named_registry_value("tick")?;
-        Ok(State { lua: lua.clone(), tick, missing: get("missing")?, customs: get("customs")? })
+        Ok(State { lua: lua.clone(), missing: get("missing")?, customs: get("customs")? })
     }
 
     /// What the script makes of the bytes at a place. None when it has no such type.
@@ -640,34 +704,29 @@ impl State {
 }
 
 impl TableScript {
-    /// Runs the script once. What goes wrong is among the messages, and in the second value.
-    fn new(source: Option<&str>, world: World) -> mlua::Result<(Self, Option<String>)> {
+    /// `has_source`: for the table's own script, which is run later.
+    fn new(has_source: bool, world: World) -> mlua::Result<Self> {
         let state = State::new(world)?;
         state.world(|w| w.until = Instant::now() + LIMIT);
-        if let Some(source) = source {
-            state.world(|w| w.chunks.insert(TABLE_CHUNK.into(), (String::new(), source.into())));
-        }
-        let problem = source.and_then(|source| {
-            let chunk =
-                state.lua.load(source).set_name(format!("={TABLE_CHUNK}")).set_mode(mlua::chunk::ChunkMode::Text);
-            chunk.exec().err().map(|e| plain(&e.to_string()))
-        });
-        let mut script = TableScript {
+        Ok(TableScript {
             state: Some(state),
             home: None,
             later: Vec::new(),
             names: HashMap::new(),
             remarks: HashMap::new(),
             changes: 0,
-            has_source: source.is_some(),
+            has_source,
             seen: None,
             pid: None,
-            is_other: false,
-            last: Instant::now(),
             shown: Default::default(),
-        };
-        script.publish();
-        Ok((script, problem))
+        })
+    }
+
+    /// What it named while Lua is still away.
+    pub fn hear(&mut self, named: Named) -> bool {
+        let is_new = self.changes != named.changes;
+        (self.names, self.remarks, self.changes) = (named.names, named.remarks, named.changes);
+        is_new
     }
 
     pub fn name(&self, name: &str) -> Option<u64> {
@@ -756,16 +815,78 @@ impl Session {
         Some(text)
     }
 
+    /// Asks whether the table's script may run, or goes by the setting.
     pub(crate) fn start_table_script(&mut self) {
+        let old = self.end_table_run();
         self.table_script = None;
-        if self.has_timers() {
+        if self.has_timers(old) {
             self.warn("Lua starts over, which ended the timers of cheats that are on. Turn those off and on again");
         }
         self.end_all_timers();
         self.names_revision += 1;
         self.table_lua = (self.table.revision(), self.table.lua_script());
-        if let Some(source) = self.table_lua.1.clone() {
-            self.start_lua(Some(&source));
+        let Some(source) = self.table_lua.1.clone() else { return };
+        self.start_lua(true);
+        let code: Arc<str> = code_of(&block_of(&source)).into();
+        let mut attempt = Attempt::new("Table script".into(), &code, Section::Enable, Traces::default());
+        attempt.timer = Some(TABLE_MAIN);
+        let first = source.len() - source.trim_start_matches('\n').len();
+        let (number, mine) = (attempt.number, code.clone());
+        let writes = self.table_script.as_ref().and_then(|s| s.state.as_ref()).map(|state| {
+            state.world(|w| {
+                w.table_number = number;
+                w.chunks.insert(TABLE_CHUNK.into(), (String::new(), mine));
+                w.lines.insert(TABLE_CHUNK.into(), 1 + first);
+            });
+            let mut writes = writers(state, &code);
+            writes.extend(changes_in(&code));
+            writes.dedup();
+            writes
+        });
+        let Some(writes) = writes else { return };
+        let (leave, assembled) = (Leave::None, Assembled::default());
+        self.table_run = Some(TableRun { number, code: code.clone(), leave, is_next: false, assembled });
+        let parts = vec![Part { kind: PartKind::Table, name: String::new(), code: code.clone() }];
+        let asked = Asked { parts, code: Arc::new([code].into()), writes, extra: Vec::new() };
+        self.ask_for_table(attempt, asked);
+    }
+
+    /// Before its script runs, or when that got to code that was not shown.
+    pub(crate) fn ask_for_table(&mut self, mut attempt: Attempt, asked: Asked) {
+        if self.ask(&mut attempt, asked).is_err() {
+            self.end_table_run();
+            self.end_timers(attempt.number);
+            let text = "The table's Lua script does not run, by your settings. \"Lua in scripts\" there changes that";
+            return self.say(text, false);
+        }
+        if let Some(question) = &mut attempt.question {
+            question.name = THIS_TABLE.into();
+            return self.wait_for_answer(attempt);
+        }
+        self.allow_table(attempt.timer == Some(TABLE_MAIN), attempt.leave.clone());
+    }
+
+    /// `runs`: from its start, else only its timers go on.
+    pub(crate) fn allow_table(&mut self, runs: bool, leave: Leave) {
+        let Some(run) = &mut self.table_run else { return };
+        run.is_next |= runs;
+        let number = run.number;
+        self.allow(number, leave);
+        self.run_table_script();
+    }
+
+    /// The number that its timers had. What it had assembled is put back, as nobody could turn that off any more.
+    pub(crate) fn end_table_run(&mut self) -> Option<u64> {
+        let run = self.table_run.take()?;
+        self.put_back_table(run.assembled);
+        Some(run.number)
+    }
+
+    /// Before the game goes as well.
+    pub(crate) fn put_back_table(&mut self, mut assembled: Assembled) {
+        let Some(process) = self.process.clone().filter(|p| p.is_alive()) else { return };
+        if let Err(e) = assembled.put_back(&process) {
+            self.warn(format!("The table's Lua script: {e}. Restarting the game gets rid of it"));
         }
     }
 
@@ -787,19 +908,10 @@ impl Session {
         }
     }
 
-    fn start_lua(&mut self, source: Option<&str>) {
-        let mut world = World::new();
-        if source.is_some() {
-            self.show_table(&mut world);
-        }
-        match TableScript::new(source, world) {
-            Ok((script, problem)) => {
-                if let Some(problem) = problem {
-                    self.warn(format!("The table's Lua script stopped: {problem}"));
-                }
-                self.table_script = Some(script);
-            }
-            Err(e) => self.warn(format!("The table's Lua script cannot run: {e}")),
+    fn start_lua(&mut self, has_source: bool) {
+        match TableScript::new(has_source, World::new()) {
+            Ok(script) => self.table_script = Some(script),
+            Err(e) => self.warn(format!("Lua cannot run: {e}")),
         }
     }
 
@@ -815,7 +927,6 @@ impl Session {
         self.refresh_symbols();
         let pid = self.process.as_ref().map(|p| p.pid);
         let is_other = std::mem::replace(&mut script.pid, pid) != pid;
-        script.is_other |= is_other;
         if is_other {
             state.lua.globals().set("monopipe", Value::Nil)?;
         }
@@ -842,7 +953,9 @@ impl Session {
             if is_other {
                 script.shown.borrow_mut().clear();
                 // Places in a game that is gone mean nothing in the next one.
-                world.timers.clear();
+                world.end_cheat_timers();
+                // No need to wait: they look for the places in this one.
+                world.timers.values_mut().for_each(Timer::hurry);
                 world.forget_mono();
                 world.names.clear();
                 world.remarks.clear();
@@ -882,7 +995,7 @@ impl Session {
     /// Lua for a block. It has to come back through `home`.
     pub(crate) fn lend_lua(&mut self, home: Receiver<State>) -> Result<State, String> {
         if self.table_script.is_none() {
-            self.start_lua(None);
+            self.start_lua(false);
         }
         let mut script = self.table_script.take().ok_or("Lua cannot run")?;
         let state = script.state.take().ok_or("Lua is in use")?;
@@ -893,38 +1006,23 @@ impl Session {
         Ok(state)
     }
 
-    /// Lets the script's timers run.
+    /// Starts the script over when it was changed, and shows it another game.
     pub(crate) fn tick_table_script(&mut self) {
-        if !self.lua_is_home() {
+        // One that goes on and on has to make place for what the user made of it.
+        if !self.lua_is_home() && !self.is_table_running() {
             return;
         }
         self.follow_table_lua();
-        let Some(mut script) = self.table_script.take() else { return };
         let pid = self.process.as_ref().map(|p| p.pid);
-        let is_idle = !script.has_source && script.pid == pid;
-        if is_idle || script.last.elapsed() < Duration::from_millis(100) {
-            self.table_script = Some(script);
-            return;
-        }
-        let Some(state) = script.state.take() else { return };
-        script.last = Instant::now();
-        let shown = self.show_all(&mut script, &state);
-        let now = state.world(|w| w.started.elapsed().as_millis() as i64);
-        let is_other = std::mem::take(&mut script.is_other);
-        let result = shown.and_then(|()| state.tick.call::<()>((now, is_other)));
-        let said = state.world(|w| std::mem::take(&mut w.said)).unwrap_or_default();
-        for text in said {
-            self.say(format!("Table script: {text}"), false);
-        }
-        if let Err(e) = result {
-            // Most likely it never ended, and would not the next time either.
-            self.warn(format!("The table's Lua script was stopped: {}", plain(&e.to_string())));
-            self.names_revision += 1;
-            return;
-        }
-        script.state = Some(state);
-        if script.publish() {
-            self.names_revision += 1;
+        let Some(mut script) = self.table_script.take() else { return };
+        if script.pid != pid
+            && let Some(state) = script.state.take()
+        {
+            if let Err(e) = self.show_all(&mut script, &state) {
+                self.warn(format!("Lua cannot see the game: {e}"));
+            }
+            script.state = Some(state);
+            self.names_revision += u64::from(script.publish());
         }
         self.table_script = Some(script);
     }

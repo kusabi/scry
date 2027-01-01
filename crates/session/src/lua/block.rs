@@ -1,6 +1,6 @@
 //! `{$lua}` blocks in scripts: they look at the game and return text for the script.
 //!
-//! They share the functions of the table's own script, which can only read. Those that write (`lua/write.rs`) need the
+//! They share Lua with the table's own script, which runs here too. Those of its functions that write (`lua/write.rs`) need the
 //! user's yes first (`lua/consent.rs`). What is missing is refused by name, also when the block catches the error, and
 //! puts back what was written by then. What a block names or comments counts only once its script is on or off.
 //!
@@ -9,8 +9,8 @@
 use crate::lua::code::Assembled;
 use crate::lua::consent::{Asked, Leave, Part, PartKind, code_of, part_of, reach, writers};
 use crate::lua::records::{Record, changes_in, surely_changes};
-use crate::lua::table_script::{State, World, lacks, neither, plain};
-use crate::lua::timers::{self, run_timer};
+use crate::lua::table_script::{State, TABLE_CHUNK, World, block_of, lacks, neither, plain};
+use crate::lua::timers::{self, TABLE_LIMIT, TABLE_MAIN, run_timer};
 use crate::lua::turns::{Changes, Desk, FromLua, Task, ToLua};
 use crate::lua::write::{Halt, Journal, Pretend, WRITERS};
 use crate::{Running, Session};
@@ -41,6 +41,8 @@ pub(crate) struct Work {
     /// The first thing it asked for that it cannot have.
     pub denied: Option<String>,
     pub is_check: bool,
+    /// It is the table's own script: what it names counts at once, and what is missing only fails the call.
+    pub is_table: bool,
     pub pretend: Pretend,
 }
 
@@ -105,7 +107,9 @@ impl Session {
         let (send, result) = channel();
         let (to, answers) = channel();
         let progress = Arc::new(Progress::default());
-        let (process, notes) = (self.process()?, self.consent.notes.clone());
+        // The table's own script starts before there is a game.
+        let process = if job.work.is_table { self.process.clone() } else { Some(self.process()?) };
+        let notes = self.consent.notes.clone();
         let from = Running { result, progress: progress.clone() };
         let mut task = Task { job, progress, process, notes, desk: Desk { send, answers }, seen: None };
         if is_home {
@@ -145,15 +149,17 @@ fn run(state: &State, task: Task) -> (Done, Option<Desk>) {
     let is_check = job.work.is_check;
     let timers = state.world(|w| {
         let (limit, most) = match job.timer {
-            Some(_) => (timers::LIMIT, timers::MOST_WAIT),
-            None => (LIMIT, MOST_WAIT),
+            Some((id, _)) if job.work.is_table && id != TABLE_MAIN => (TABLE_LIMIT, timers::MOST_WAIT),
+            Some(_) if !job.work.is_table => (timers::LIMIT, timers::MOST_WAIT),
+            _ => (LIMIT, MOST_WAIT),
         };
         w.until = Instant::now() + limit;
         (w.writing.may_wait, w.writing.most_wait) = (most, most);
         w.writing.owner = if is_check { 0 } else { job.number };
         w.progress = progress;
-        let journal = Journal::new(job.name.clone(), process, &w.writing, notes, std::mem::take(&mut job.assembled));
-        w.writing.journal = (!is_check).then_some(journal);
+        let assembled = std::mem::take(&mut job.assembled);
+        let journal = process.map(|process| Journal::new(job.name.clone(), process, &w.writing, notes, assembled));
+        w.writing.journal = journal.filter(|_| !is_check);
         (w.writing.run, w.writing.turned) = (RUNS.fetch_add(1, Relaxed), 0);
         w.writing.boxes = 0;
         w.block = Some(job.work.clone());
@@ -198,7 +204,9 @@ fn run(state: &State, task: Task) -> (Done, Option<Desk>) {
             if let Halt::Unseen(chunk) = halt {
                 extra.push(chunk);
             }
-            if let Some((_, text)) = &job.timer {
+            if let Some((_, text)) = &job.timer
+                && !job.work.is_table
+            {
                 // To show the code of the cheat that it belongs to.
                 let of = |section| read(text, section).map(|draft| draft.blocks()).unwrap_or_default();
                 (job.blocks, job.later) = (of(Section::Enable), of(Section::Disable));
@@ -236,7 +244,14 @@ fn own_parts(job: &Job) -> Vec<Part> {
 }
 
 fn ask(state: &State, job: &Job, extra: Vec<String>) -> Result<Asked, Mistake> {
-    let reach = reach(state, own_parts(job), &compile_all(state, job)?, &extra);
+    let table = job.timer.as_ref().filter(|_| job.work.is_table).map(|(_, code)| block_of(code));
+    let reach = match &table {
+        Some(block) => {
+            let part = Part { kind: PartKind::Table, name: String::new(), code: code_of(block).into() };
+            reach(state, vec![part], &[(TABLE_CHUNK.into(), block)], &extra)
+        }
+        None => reach(state, own_parts(job), &compile_all(state, job)?, &extra),
+    };
     let mut writes = Vec::new();
     for part in &reach.parts {
         writes.extend(writers(state, &part.code));

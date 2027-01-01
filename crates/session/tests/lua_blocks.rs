@@ -19,6 +19,7 @@ fn start(table_script: &str) -> (Session, Process, u64) {
         std::fs::write(&path, xml).unwrap();
         s.apply(Action::OpenTable(path.clone())).unwrap();
         std::fs::remove_file(path).unwrap();
+        allow(&mut s);
         assert!(s.messages.iter().all(|m| !m.is_error), "{:?}", s.messages);
     }
     s.apply(Action::Attach(std::process::id())).unwrap();
@@ -26,6 +27,18 @@ fn start(table_script: &str) -> (Session, Process, u64) {
     let at = process.alloc(64, None).unwrap();
     process.write(at, &CODE).unwrap();
     (s, process, at)
+}
+
+/// Says yes to the table's own script, and waits until it has run.
+fn allow(s: &mut Session) {
+    let id = s.question().expect("a question about the table's script").id;
+    s.apply(Action::AnswerLua { id, yes: true }).unwrap();
+    let start = Instant::now();
+    while s.is_table_script_starting() {
+        assert!(start.elapsed() < Duration::from_secs(30), "it does not end");
+        std::thread::sleep(Duration::from_millis(1));
+        s.poll();
+    }
 }
 
 fn add(s: &mut Session, text: &str) -> NodeId {

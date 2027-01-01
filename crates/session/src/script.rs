@@ -560,6 +560,10 @@ impl Session {
                 return Ok(true);
             }
             self.process()?;
+            // It may make what this one needs.
+            if !check && self.is_table_script_starting() {
+                return Ok(false);
+            }
             let (names, pretend) = (attempt.work.names.clone(), attempt.work.pretend.clone());
             let work = Work { names, pretend, is_check: check, ..Work::default() };
             let (entry, name, section) = (attempt.entry, attempt.name.clone(), attempt.section);

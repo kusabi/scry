@@ -3,8 +3,9 @@
 use scry_core::Memory;
 use scry_core::scan::{Kind, Options, Test};
 use scry_core::value::Number;
-use scry_session::{Action, Against, CHANGED_ON_DISK, EntryKind, FieldChange, GLOBALS, GlobalChange, Session};
+use scry_session::{Action, Against, CHANGED_ON_DISK, EntryKind, FieldChange, GLOBALS, GlobalChange, LuaRule, Session};
 use scry_table::{Place, Table, TableText};
+use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 fn attached() -> Session {
@@ -236,7 +237,20 @@ fn table_with_script(script: &str) -> Session {
     let mut s = Session::default();
     s.apply(Action::OpenTable(path.clone())).unwrap();
     std::fs::remove_file(path).unwrap();
+    allow(&mut s);
     s
+}
+
+/// Says yes to the table's own script, and waits until it has run.
+fn allow(s: &mut Session) {
+    let id = s.question().expect("a question about the table's script").id;
+    s.apply(Action::AnswerLua { id, yes: true }).unwrap();
+    let start = Instant::now();
+    while s.is_table_script_starting() {
+        assert!(start.elapsed() < Duration::from_secs(30), "it does not end");
+        std::thread::sleep(Duration::from_millis(1));
+        s.poll();
+    }
 }
 
 #[test]
@@ -264,8 +278,7 @@ fn a_table_script_names_places_that_move() {
     s.tick();
     assert!(s.eval("TI_hp").is_err());
     s.apply(Action::Attach(std::process::id())).unwrap();
-    std::thread::sleep(Duration::from_millis(120));
-    s.tick();
+    wait_for(&mut s, |s| s.messages.iter().any(|m| m.text.starts_with("Table script")));
     let hp_at = &raw const *hp as u64;
     assert_eq!(s.eval("ti_hp"), Ok(hp_at), "{:?}", s.messages);
     assert_eq!(s.comments()[&hp_at].comment, "int");
@@ -284,9 +297,11 @@ fn a_changed_table_script_starts_over_also_after_undo() {
     s.apply(Action::SetTableText { part: TableText::LuaScript, text: "registerSymbol('TL_b', 2000, true)".into() })
         .unwrap();
     s.tick();
+    allow(&mut s);
     assert_eq!((s.eval("TL_b"), s.eval("TL_a").is_err()), (Ok(2000), true), "{:?}", s.messages);
     s.apply(Action::Undo).unwrap();
     s.tick();
+    allow(&mut s);
     assert_eq!((s.eval("TL_a"), s.eval("TL_b").is_err()), (Ok(1000), true), "{:?}", s.messages);
     s.apply(Action::SetTableText { part: TableText::LuaScript, text: String::new() }).unwrap();
     s.tick();
@@ -294,12 +309,11 @@ fn a_changed_table_script_starts_over_also_after_undo() {
 }
 
 #[test]
-fn a_table_script_can_only_read() {
+fn a_table_script_has_no_files_nor_programs() {
     for (script, says) in [
         ("io.open('x', 'w')", "needs io"),
         ("os.execute('calc')", "needs os"),
-        ("writeBytes(0, 1)", "a table's own script cannot change the game"),
-        ("allocateMemory(64)", "a table's own script cannot change the game"),
+        ("writeBytes(4096, 1)", "attach to a game first"),
         ("require('x')", "needs require"),
         ("load('x')", "needs load"),
         ("saveTable('x.CT')", "cannot write files"),
@@ -310,6 +324,110 @@ fn a_table_script_can_only_read() {
         assert!(last.text.contains(says), "{script}: {}", last.text);
         assert!(!last.is_asked, "it runs by itself");
     }
+}
+
+fn wait_for(s: &mut Session, is_so: impl Fn(&Session) -> bool) {
+    let start = Instant::now();
+    while !is_so(s) {
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", s.messages);
+        std::thread::sleep(Duration::from_millis(2));
+        s.tick();
+    }
+}
+
+/// The number it counts up, with a timer that goes on in the game.
+fn counting(at: u64) -> String {
+    format!(
+        "writeInteger({at}, 5)
+         local t = createTimer(nil, false)
+         t.Interval = 10
+         t.OnTimer = function() if readInteger({at}) then writeInteger({at}, readInteger({at}) + 1) end end
+         t.Enabled = true"
+    )
+}
+
+#[test]
+fn a_table_script_asks_first_and_then_writes() {
+    let number = Box::new(AtomicI32::new(1));
+    let now = || number.load(Relaxed);
+    let open = |s: &mut Session, name: &str| {
+        let path = std::env::temp_dir().join(format!("scry-asks-{name}-{}.CT", std::process::id()));
+        let script = counting(number.as_ptr() as u64);
+        std::fs::write(&path, format!("<CheatTable><CheatEntries/><LuaScript>{script}</LuaScript></CheatTable>"))
+            .unwrap();
+        s.apply(Action::OpenTable(path.clone())).unwrap();
+        std::fs::remove_file(path).unwrap();
+    };
+    let mut s = attached();
+    open(&mut s, "no");
+    let question = s.question().unwrap();
+    assert!(question.parts[0].code.contains("createTimer") && question.writes.contains(&"writeInteger"));
+    assert!(!question.is_timer);
+    std::thread::sleep(Duration::from_millis(50));
+    s.tick();
+    assert_eq!(now(), 1, "nothing runs before the answer");
+    let id = question_id(&s);
+    s.apply(Action::AnswerLua { id, yes: false }).unwrap();
+    s.tick();
+    assert_eq!((now(), s.question().is_none()), (1, true));
+
+    open(&mut s, "yes");
+    allow(&mut s);
+    wait_for(&mut s, |_| now() > 7);
+    // It goes on in the next game, and ends with its table.
+    s.apply(Action::Detach).unwrap();
+    s.apply(Action::Attach(std::process::id())).unwrap();
+    let then = now();
+    wait_for(&mut s, |_| now() > then + 2);
+    s.apply(Action::NewTable).unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    let then = now();
+    for _ in 0..10 {
+        std::thread::sleep(Duration::from_millis(10));
+        s.tick();
+    }
+    assert_eq!(now(), then);
+}
+
+#[test]
+fn the_setting_decides_about_a_table_script() {
+    for (rule, runs) in [(LuaRule::Always, true), (LuaRule::Never, false)] {
+        let mut s = attached();
+        s.consent.rule = rule;
+        let number = Box::new(AtomicI32::new(1));
+        let text = format!("writeInteger({}, 2)", number.as_ptr() as u64);
+        s.apply(Action::SetTableText { part: TableText::LuaScript, text }).unwrap();
+        if runs {
+            wait_for(&mut s, |_| number.load(Relaxed) == 2);
+        } else {
+            wait_for(&mut s, |s| s.messages.iter().any(|m| m.text.contains("does not run, by your settings")));
+            assert_eq!(number.load(Relaxed), 1);
+        }
+        assert!(s.question().is_none());
+    }
+}
+
+/// What it names is there for the cheat that it turns on.
+#[test]
+fn a_table_script_can_turn_on_a_cheat() {
+    let mut s = attached();
+    let number = Box::new(AtomicI32::new(1));
+    let text = "[ENABLE]\nTS_place:\n dd 9\n[DISABLE]\n".to_string();
+    let (description, place) = ("Nine".to_string(), Place::Inside(None));
+    s.apply(Action::AddWrittenScript { description, text, place }).unwrap();
+    let text = format!(
+        "registerSymbol('TS_place', {})\ngetAddressList()[0].Active = true\nprint(getAddressList()[0].Active)",
+        number.as_ptr() as u64
+    );
+    s.apply(Action::SetTableText { part: TableText::LuaScript, text }).unwrap();
+    wait_for(&mut s, |s| s.question().is_some());
+    allow(&mut s);
+    wait_for(&mut s, |s| s.messages.iter().any(|m| m.text == "Table script: true"));
+    assert_eq!(number.load(Relaxed), 9);
+}
+
+fn question_id(s: &Session) -> u64 {
+    s.question().unwrap().id
 }
 
 fn field(offset: i64, var_type: &str, size: u32, name: &str) -> FieldChange {
@@ -705,6 +823,7 @@ fn a_table_script_can_make_up_types() {
     let mut s = Session::default();
     s.apply(Action::OpenTable(path.clone())).unwrap();
     std::fs::remove_file(path).unwrap();
+    allow(&mut s);
     assert!(s.messages.iter().all(|m| !m.is_error), "{:?}", s.messages);
     let party = Box::new([1u8, 12]);
     let at = |i: usize| &raw const party[i] as u64;

@@ -202,6 +202,8 @@ pub(crate) struct Records {
     known: Option<Known>,
     choices: HashMap<NodeId, Choices>,
     sources: Option<HashMap<String, NodeId>>,
+    /// The table's comments and headers by address, once they are asked for.
+    notes: Option<HashMap<u64, (String, String)>>,
 }
 
 impl Records {
@@ -293,6 +295,7 @@ impl Session {
             known: None,
             choices: HashMap::new(),
             sources: None,
+            notes: None,
         }
     }
 
@@ -334,10 +337,28 @@ impl Session {
 }
 
 impl World {
+    /// The comment or header at a place: what Lua said last, or else what the table has.
+    pub(crate) fn note(&mut self, at: u64, is_header: bool) -> String {
+        if let Some(text) = self.said(at, is_header) {
+            return text;
+        }
+        let Some(records) = &self.records else { return String::new() };
+        if records.notes.is_none() {
+            let all = records.table.comments();
+            let place = |c: scry_table::Comment| Some((self.eval(&c.address)?, (c.comment, c.header)));
+            let notes = all.into_iter().filter_map(place).collect();
+            if let Some(records) = &mut self.records {
+                records.notes = Some(notes);
+            }
+        }
+        let notes = self.records.as_ref().and_then(|r| r.notes.as_ref()?.get(&at));
+        notes.map(|(comment, header)| if is_header { header } else { comment }.clone()).unwrap_or_default()
+    }
+
     /// Nothing that changes an entry, or turns one on or off, gets past this.
     fn may_change(&mut self, name: &str) -> Result<(), String> {
         if self.block.is_none() {
-            return Err(format!("a table script cannot change entries yet: {name}"));
+            return Err(format!("entries cannot be changed here: {name}"));
         }
         self.may_write(name)
     }
@@ -393,7 +414,7 @@ fn unknown<R>(lua: &Lua, name: &str) -> mlua::Result<Option<R>> {
 
 pub(crate) fn refuse<R>(lua: &Lua, name: String) -> mlua::Result<R> {
     change(lua, |w| {
-        if let Some(block) = &mut w.block {
+        if let Some(block) = w.cheat() {
             block.denied.get_or_insert(name.clone());
         }
         Err(lacks(&name))
@@ -679,8 +700,11 @@ fn set(lua: &Lua, entry: NodeId, name: &str, value: Value) -> mlua::Result<()> {
     if matches!(&*is, "id" | "index" | "count" | "currentaddress" | "child" | "dropdowncount" | "customtypename") {
         return Err(mlua::Error::runtime(format!("{name} of an entry cannot be changed here")));
     }
-    // Before a word about a wrong value: without leave that does not matter.
-    change(lua, |w| w.may_change(name))?;
+    // Before a word about a wrong value: without leave that does not matter. An address asks for itself, as a table
+    // script may say again what is there.
+    if is != "address" {
+        change(lua, |w| w.may_change(name))?;
+    }
     let edit = |edit: RecordEdit| on_entry(lua, entry, |r| r.edit(edit)).map(|_| ());
     let choice_flag = |name| edit(RecordEdit::Flag { entry, part: "DropDownList", name, on: is_true(&value) });
     match &*is {
@@ -777,11 +801,11 @@ fn set(lua: &Lua, entry: NodeId, name: &str, value: Value) -> mlua::Result<()> {
 }
 
 fn set_address(lua: &Lua, entry: NodeId, address: Value, offsets: Option<Value>) -> mlua::Result<()> {
-    // A table script may say again what is there already, which FFIX's does.
+    // Said again and again by the timers of table scripts.
     let is_same = change(lua, |w| {
         let there = w.records.as_ref().and_then(|r| r.table.value(entry, "Address"));
         let same = matches!(&address, Value::String(s) if there.as_deref() == s.to_str().ok().as_deref());
-        Ok(w.block.is_none() && offsets.is_none() && same)
+        Ok(w.block.as_ref().is_some_and(|b| b.is_table) && offsets.is_none() && same)
     })?;
     if is_same {
         return Ok(());

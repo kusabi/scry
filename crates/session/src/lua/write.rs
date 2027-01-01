@@ -292,7 +292,7 @@ impl World {
     pub fn may_write(&mut self, name: &str) -> Result<(), String> {
         self.on_time()?;
         let Some(block) = &self.block else {
-            return Err(format!("{name} is only for cheats: a table's own script cannot change the game"));
+            return Err(format!("{name} cannot be used here"));
         };
         if block.denied.is_some() {
             return Err("this script cannot run".into());

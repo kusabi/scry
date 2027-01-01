@@ -68,10 +68,25 @@ fn start(table_script: &str) -> Game {
     let mut s = Session::default();
     s.apply(Action::OpenTable(path.clone())).unwrap();
     std::fs::remove_file(path).unwrap();
+    if !script.is_empty() {
+        allow(&mut s);
+    }
     assert!(s.messages.iter().all(|m| !m.is_error), "{:?}", s.messages);
     s.apply(Action::Attach(std::process::id())).unwrap();
     s.consent.rule = LuaRule::Always;
     Game { s, process, at }
+}
+
+/// Says yes to the table's own script, and waits until it has run.
+fn allow(s: &mut Session) {
+    let id = s.question().expect("a question about the table's script").id;
+    s.apply(Action::AnswerLua { id, yes: true }).unwrap();
+    let start = Instant::now();
+    while s.is_table_script_starting() {
+        assert!(start.elapsed() < Duration::from_secs(30), "it does not end");
+        std::thread::sleep(Duration::from_millis(1));
+        s.poll();
+    }
 }
 
 fn file(name: &str) -> std::path::PathBuf {
@@ -481,20 +496,35 @@ fn what_is_missing_says_so() {
         let error = g.fails(code);
         assert!(error.contains(wanted), "{code}: {error}");
     }
-    // The table's own script was never asked about.
-    let mut g = start("local ok, problem = pcall(function() getAddressList()[0].Color = 1 end)\nprint(ok, problem)");
-    std::thread::sleep(Duration::from_millis(150));
-    g.s.tick();
+    // The table's own script goes on without it.
+    let g = start("local ok, problem = pcall(function() getAddressList()[0].DontSave = true end)\nprint(ok, problem)");
     let said = g.s.messages.iter().find(|m| m.text.contains("Table script")).unwrap();
-    assert!(said.text.contains("false") && said.text.contains("cannot change entries"), "{}", said.text);
+    assert!(said.text.contains("false") && said.text.contains("needs DontSave"), "{}", said.text);
+}
+
+/// As the script of a real table does for each place it finds.
+#[test]
+fn a_table_script_may_say_an_address_again() {
+    let mut g = start(
+        "local list = getAddressList()\n\
+         list[0].Address = list[0].Address\n\
+         setHeader(4096, 'Moved')\n\
+         print('same', getHeader(4096), getComment(4096) == '', getHeader(8192) == '')\n\
+         print(pcall(function() list[0].Address = '1234' end))",
+    );
+    g.s.tick();
+    let said: Vec<_> = g.s.messages.iter().map(|m| m.text.clone()).collect();
+    assert!(said.iter().any(|m| m.contains("same") && m.contains("Moved") && !m.contains("false")), "{said:?}");
+    assert!(said.iter().any(|m| m.starts_with("Table script: true")), "{said:?}");
+    assert_eq!(g.s.table.value(g.s.table.all_entries()[0], "Address").as_deref(), Some("1234"));
 }
 
 /// Scripts say each error once by comparing it with the last one, as the original's errors are text.
 #[test]
 fn a_caught_error_is_the_same_text_each_time() {
     let mut g = start(
-        "local _, first = pcall(getHeader)\n\
-         local _, second = pcall(getHeader)\n\
+        "local _, first = pcall(getFunctionRange)\n\
+         local _, second = pcall(getFunctionRange)\n\
          print(type(first), first == second)",
     );
     std::thread::sleep(Duration::from_millis(150));

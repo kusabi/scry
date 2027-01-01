@@ -32,7 +32,7 @@ fn title(part: &Part) -> String {
     match part.kind {
         PartKind::On => "When it is turned on".into(),
         PartKind::Off => "When it is turned off".into(),
-        PartKind::Table => "The table's own script, whose functions it can call".into(),
+        PartKind::Table => "The table's own script".into(),
         PartKind::Other => format!("From another script, \"{}\"", part.name),
     }
 }
