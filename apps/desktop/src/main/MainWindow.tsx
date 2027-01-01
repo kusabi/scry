@@ -9,6 +9,7 @@ import { FunctionsPage } from "../functions/FunctionsPage";
 import { pageOf, useGoals } from "../go";
 import { leave } from "../leaving";
 import { MetadataPage } from "../metadata/MetadataPage";
+import { ObjectsPage } from "../objects/ObjectsPage";
 import { PointersPage } from "../pointers/PointersPage";
 import type { Status } from "../protocol";
 import { ScriptsPage } from "../scripts/ScriptsPage";
@@ -49,10 +50,16 @@ const PAGES: { page: Page; name: string; keys: string; icon: string }[] = [
   },
   { page: "trace", name: "trace", keys: "Ctrl+7", icon: "M3 3h6M5 6.5h7M5 10h5M3 13h8" },
   {
+    page: "objects",
+    name: "objects",
+    keys: "Ctrl+8",
+    icon: "M8 2l5.5 3v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6",
+  },
+  {
     page: "metadata",
     name: "metadata",
-    keys: "Ctrl+8",
-    icon: "M8 2 2.5 5v6L8 14l5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6",
+    keys: "Ctrl+9",
+    icon: "M6 3C4 3 5 7 3 8c2 1 1 5 3 5M10 3c2 0 1 4 3 5-2 1-1 5-3 5",
   },
 ];
 
@@ -208,6 +215,9 @@ export function MainWindow() {
           </PageOf>
           <PageOf page="trace" shown={page}>
             <TracePage attached={attached} act={act} />
+          </PageOf>
+          <PageOf page="objects" shown={page}>
+            <ObjectsPage attached={attached} act={act} />
           </PageOf>
           <PageOf page="metadata" shown={page}>
             <MetadataPage key={status.process?.pid} status={status} act={act} />

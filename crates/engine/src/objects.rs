@@ -11,8 +11,10 @@ use scry_protocol::{
     Address, FIELD_TYPES, FieldKind, FindValue, GlobalEdit, GlobalRow, KnownView, ObjectColumn, ObjectDo, ObjectLine,
     ObjectView, Reply, Request, SuggestedRow, SuggestedView, TypeRow, ValuePath,
 };
-use scry_session::{Action, FieldChange, GLOBALS, GlobalChange, Session, UNKNOWN, field_type, is_unnamed, named_type};
-use scry_table::{Field, NodeId};
+use scry_session::{
+    Action, FieldChange, GLOBALS, GlobalChange, Session, UNKNOWN, field_type, is_unnamed, named_type, type_of,
+};
+use scry_table::{Field, NodeId, Place};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -393,6 +395,27 @@ fn global_change(edit: GlobalEdit, session: &Session) -> GlobalChange {
     }
 }
 
+/// A new entry of the table, as one step of its history.
+fn add_place(session: &mut Session, way: &str, name: String, kind: &str, size: u32) -> Result<(), String> {
+    let pointer_size = process(session)?.pointer_size();
+    // The table has no type for pointers: they are whole numbers shown in hexadecimal.
+    let (kind, display) = match kind {
+        "Pointer" if pointer_size == 8 => ("8 Bytes", "hexadecimal"),
+        "Pointer" => ("4 Bytes", "hexadecimal"),
+        other => (other, ""),
+    };
+    let (core, style) = type_of(kind, size, display, pointer_size)
+        .ok_or_else(|| format!("an entry of the table cannot be of the type {kind}"))?;
+    let (base, offsets) = crate::table::path(session, way)?;
+    step(session, |session| {
+        let entry = crate::scans::add(session, &base, &offsets, Place::Inside(None))?;
+        let mut change = session.entry_change(entry);
+        convert::set_format(&mut change, convert::format_of(core, style, false), size as usize);
+        change.description = name;
+        session.apply(Action::EditEntry { entry, change: Box::new(change) })
+    })
+}
+
 /// An offset in hexadecimal, with a sign if it likes.
 fn offset(text: &str) -> Result<i64, String> {
     scry_protocol::parse_offset(text).map_err(|e| e.to_string())
@@ -433,7 +456,7 @@ impl Engine {
             },
             ObjectDo::RenameType { id, name } => Action::RenameStructure { structure: node(session, id)?, name },
             ObjectDo::RemoveType { id } => Action::RemoveStructure(node(session, id)?),
-            ObjectDo::EditField { of, field, change } => {
+            ObjectDo::EditField { of, field, change, global } => {
                 let field = field.map(|id| node(session, id)).transpose()?;
                 let mut made = Vec::new();
                 let points_to = change.points_to.map(|name| match name.trim() {
@@ -454,16 +477,44 @@ impl Engine {
                     if let Some(name) = made.pop() {
                         session.apply(Action::AddStructure { name })?;
                     }
-                    session.apply(Action::EditField { structure: of, field, change: new })
+                    session.apply(Action::EditField { structure: of.clone(), field, change: new })?;
+                    let Some(entry) = global.map(|id| node(session, id)).transpose()? else { return Ok(()) };
+                    let all = globals(session);
+                    let global = all.into_iter().find(|g| g.entry == entry).ok_or("this global is gone")?;
+                    let change = GlobalEdit {
+                        name: global.name,
+                        address: String::new(),
+                        type_name: Some(of),
+                        pointer: global.is_pointer,
+                        kind: session.entry_change(entry).var_type,
+                        note: global.note,
+                    };
+                    let change = global_change(change, session);
+                    session.apply(Action::EditGlobal { entry: Some(entry), change })
                 })?;
                 return Ok(Reply::Done);
             }
             ObjectDo::RemoveField { id } => Action::RemoveField(node(session, id)?),
-            ObjectDo::EditGlobal { id, change } => Action::EditGlobal {
-                entry: id.map(|id| node(session, id)).transpose()?,
-                change: global_change(change, session),
-            },
+            ObjectDo::EditGlobal { id, change } => {
+                let entry = id.map(|id| node(session, id)).transpose()?;
+                let made = change.type_name.as_deref().map(str::trim).filter(|name| {
+                    !name.is_empty() && *name != UNKNOWN && session.table.structures().iter().all(|s| s.1 != *name)
+                });
+                let made = made.map(String::from);
+                let change = global_change(change, session);
+                step(session, |session| {
+                    if let Some(name) = made {
+                        session.apply(Action::AddStructure { name })?;
+                    }
+                    session.apply(Action::EditGlobal { entry, change })
+                })?;
+                return Ok(Reply::Done);
+            }
             ObjectDo::RemoveGlobal { id } => Action::RemoveGlobal(node(session, id)?),
+            ObjectDo::AddPlace { way, name, kind, size } => {
+                add_place(session, &way, name, &kind, size)?;
+                return Ok(Reply::Done);
+            }
             ObjectDo::Suggest => Action::ReadGameCode,
         };
         session.apply(action)?;

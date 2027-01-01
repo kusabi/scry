@@ -530,7 +530,7 @@ test("find a value, change it, find what writes it, leave", { timeout: 90_000 },
   await main.until(`document.querySelector(".console .returned")?.textContent === "42"`);
   await picture(main, "scripts");
   // A page that shows has asked the engine by then.
-  for (const page of ["Pointers", "Functions", "Trace", "Metadata"]) {
+  for (const page of ["Pointers", "Functions", "Trace", "Objects", "Metadata"]) {
     await go(page);
     await main.until(`shown(".page:not([hidden]) .empty")`);
     await picture(main, page.toLowerCase());

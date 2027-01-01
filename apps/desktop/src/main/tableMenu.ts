@@ -57,6 +57,14 @@ export const ENTRY_MENU: Items = [
   },
   ["Show in memory", "Show address in memory"],
   ["Find pointers to it…", "Find pointers to address…"],
+  {
+    title: "Open object",
+    items: [
+      ["At its address", "Open object at entry"],
+      ["Where its value points", "Open object that value points to"],
+      ["That holds it", "Open object that holds entry"],
+    ],
+  },
   null,
   COPY,
   ["Cut", "Cut addresses"],

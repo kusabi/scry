@@ -174,7 +174,7 @@ fn objects_have_types_fields_and_globals() {
         points_to: Some(String::new()),
     };
     ask(&engine, Request::Object(ObjectDo::AddType { name: "Node".into() }));
-    ask(&engine, Request::Object(ObjectDo::EditField { of: "Node".into(), field: None, change }));
+    ask(&engine, Request::Object(ObjectDo::EditField { of: "Node".into(), field: None, change, global: None }));
     let known = look(Some("Node"));
     let line = known.lines.iter().find(|l| l.offset == 0x10).unwrap();
     assert!(line.field.is_some());
@@ -195,6 +195,41 @@ fn objects_have_types_fields_and_globals() {
     assert_eq!(global.note, "Where it starts");
     let node = all.types.iter().find(|t| t.name == "Node").unwrap();
     assert!(node.way.is_some());
+
+    // A type that an edit makes goes with it in one step.
+    let root = |types: usize| {
+        let all = reply!(Known, &engine, Request::Known);
+        assert_eq!(all.types.len(), types);
+        all.globals.into_iter().next().unwrap()
+    };
+    let edit = |type_name: &str| GlobalEdit {
+        name: "chain".into(),
+        address: String::new(),
+        type_name: Some(type_name.into()),
+        pointer: true,
+        kind: String::new(),
+        note: "Where it starts".into(),
+    };
+    let id = Some(root(2).id);
+    ask(&engine, Request::Object(ObjectDo::EditGlobal { id, change: edit("Made") }));
+    assert_eq!(root(3).type_name.as_deref(), Some("Made"));
+    ask(&engine, Request::UndoTable);
+    assert_eq!(root(2).type_name.as_deref(), Some("Node"));
+    ask(&engine, Request::Object(ObjectDo::EditGlobal { id, change: edit("Unknown") }));
+    let untyped = root(2);
+    let change =
+        FieldEdit { offset: "8".into(), name: "value".into(), kind: "4 Bytes".into(), size: 4, points_to: None };
+    ask(&engine, Request::Object(ObjectDo::EditField { of: "First".into(), field: None, change, global: id }));
+    let typed = root(3);
+    assert_eq!((typed.type_name.as_deref(), typed.pointer, &typed.note), (Some("First"), true, &untyped.note));
+    assert_eq!((&typed.way, &typed.name), (&untyped.way, &untyped.name));
+    ask(&engine, Request::UndoTable);
+    assert_eq!(root(2).type_name, untyped.type_name);
+
+    let add = ObjectDo::AddPlace { way: format!("{way}+10"), name: "next".into(), kind: "Pointer".into(), size: 8 };
+    ask(&engine, Request::Object(add));
+    let entry = status(&engine).entries.into_iter().find(|e| e.description == "next").expect("the new entry");
+    assert_eq!(entry.offsets.len(), 1);
 
     let wish = FindValue { way, kind: ValueType::Int, value: "4242".into(), levels: 2, within: None };
     let paths = reply!(FindValue, &engine, Request::FindValue(wish));

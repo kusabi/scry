@@ -25,17 +25,29 @@ pub enum ObjectDo {
         of: String,
         field: Option<u64>,
         change: FieldEdit,
+        /// A global that gets this type in the same step.
+        global: Option<u64>,
     },
     RemoveField {
         id: u64,
     },
-    /// A new global without `id`.
+    /// A new global without `id`. A type that is not there yet is made.
     EditGlobal {
         id: Option<u64>,
         change: GlobalEdit,
     },
     RemoveGlobal {
         id: u64,
+    },
+    /// A new entry of the table for a place in an object, or for the end of a path to a value.
+    AddPlace {
+        /// Such as `[game.exe+10]+8`.
+        way: String,
+        name: String,
+        /// One of `FIELD_TYPES`, or any that the table has.
+        kind: String,
+        /// In bytes, for text and bytes.
+        size: u32,
     },
     /// Reads the program's code for the fixed pointers it uses, see `Request::Suggested`.
     Suggest,
