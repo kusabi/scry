@@ -36,15 +36,15 @@ const MENUS = {
     "Copy member name",
     "Copy address of member",
     null,
-    "Add class to types",
-    "Show type of class",
+    "Add class to data structures",
+    "Show data structure of class",
   ],
   property: [
     "Show class of type",
     "Copy member name",
     null,
-    "Add class to types",
-    "Show type of class",
+    "Add class to data structures",
+    "Show data structure of class",
   ],
   method: [
     "Show method code",
@@ -53,8 +53,8 @@ const MENUS = {
     "Copy member name",
     "Copy address of member",
     null,
-    "Add class to types",
-    "Show type of class",
+    "Add class to data structures",
+    "Show data structure of class",
   ],
 };
 

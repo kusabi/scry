@@ -50,6 +50,10 @@ pub enum Popup {
     Path {
         id: u64,
     },
+    /// A global of the table, or a new one.
+    Global {
+        id: Option<u64>,
+    },
     /// One value for these entries of the table.
     Values {
         ids: Vec<u64>,
@@ -106,6 +110,10 @@ pub async fn open_window(app: AppHandle, popup: Popup) -> Result<(), String> {
             (label.into(), "Your changes".into(), 520.0, 340.0)
         }
         Popup::Path { id } => (format!("path-{id}"), "Edit entry".into(), 540.0, 560.0),
+        Popup::Global { id } => match id {
+            Some(id) => (format!("global-{id}"), "Edit global".into(), 420.0, 480.0),
+            None => ("global-new".into(), "New global".into(), 420.0, 480.0),
+        },
         Popup::Values { ids } => {
             let ids: Vec<String> = ids.iter().map(u64::to_string).collect();
             let label = format!("values-{}", ids.join("-"));

@@ -29,6 +29,7 @@ export type Popup =
   | { type: "code"; address: string }
   | { type: "values"; ids: number[] }
   | { type: "path"; id: number }
+  | { type: "global"; id: number | null }
   | { type: "unsaved"; quitting: boolean }
   | { type: "detach"; then: Then };
 /** Why the program is left. */

@@ -97,8 +97,8 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
   useCommands(
     "metadata",
     [
-      { name: "Add class to types", disabled: !cls || !!type, run: addType },
-      { name: "Show type of class", disabled: !type, run: showType },
+      { name: "Add class to data structures", disabled: !cls || !!type, run: addType },
+      { name: "Show data structure of class", disabled: !type, run: showType },
       { name: "Copy class name", disabled: !cls, run: () => cls && copy(cls.name) },
       { name: "Go back to last class", disabled: visited.length < 2, run: back },
       { name: "Add field to table", disabled: !field?.address, run: addField },
@@ -183,7 +183,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
               </button>
             )}
             <button type="button" disabled={!view} onClick={type ? showType : addType}>
-              {type ? "Show type" : "Add to types"}
+              {type ? "Show structure" : "Add to structures"}
             </button>
           </div>
           <Problem text={problem} />

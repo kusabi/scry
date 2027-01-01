@@ -2,6 +2,7 @@
 
 use crate::{Address, ValueType};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// Changes to what is known. Each is one step of the table's history, and answers `Reply::Done`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -199,6 +200,50 @@ pub struct ObjectLine {
     pub leads: Option<Address>,
     /// What is there in each column. None if it cannot be read.
     pub values: Vec<Option<String>>,
+}
+
+/// Which objects to read, from one of them on.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Follow {
+    /// The first object. Empty to see only what its type has.
+    pub way: String,
+    pub type_name: String,
+    /// How many steps away from it are read by themselves.
+    pub levels: usize,
+    /// Fields, by the way to them, that are followed or not whatever `levels` says.
+    pub turned: HashMap<String, bool>,
+    /// An object that several fields lead to comes once. Else once for each of them.
+    pub once: bool,
+}
+
+/// One object of several, with the fields of its type.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectNode {
+    pub way: String,
+    pub type_name: String,
+    pub address: Option<Address>,
+    /// Why it cannot be shown.
+    pub problem: Option<String>,
+    /// Steps away from the first one.
+    pub level: usize,
+    pub lines: Vec<WayLine>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS))]
+pub struct WayLine {
+    /// Its `values` has one.
+    pub line: ObjectLine,
+    /// The way to the place.
+    pub way: String,
+    /// There is an object with fields at the other end, or in it.
+    pub leads: bool,
+    /// That object, by its number in the list, if it was followed.
+    pub to: Option<usize>,
 }
 
 /// Looks for a value through the pointers of an object.

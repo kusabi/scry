@@ -36,8 +36,8 @@ pub use format::{Format, Style};
 pub use functions::{ConnectionRow, ConnectionsView, FunctionRow};
 pub use memory::{ModuleRow, RegionRow};
 pub use objects::{
-    FIELD_TYPES, FieldEdit, FieldKind, FindValue, GlobalEdit, GlobalRow, KnownView, ObjectColumn, ObjectDo, ObjectLine,
-    ObjectView, SuggestedRow, SuggestedView, TypeRow, ValuePath,
+    FIELD_TYPES, FieldEdit, FieldKind, FindValue, Follow, GlobalEdit, GlobalRow, KnownView, ObjectColumn, ObjectDo,
+    ObjectLine, ObjectNode, ObjectView, SuggestedRow, SuggestedView, TypeRow, ValuePath, WayLine,
 };
 pub use options::{
     AiLevel, AiView, ChangedRow, ChangedView, DeedRow, EntryKeys, GameKeyRow, HotkeyAction, HotkeyRow, KeyName,
@@ -69,7 +69,7 @@ pub use value::{Notation, Number, ValueError, ValueType, pattern, real};
 pub use watch::{Bytes, Event, Look, Want};
 
 /// Goes up when a message, request or reply changes shape.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 
 /// Most bytes that one look at memory gives, and that one write takes.
 pub const MOST_BYTES: usize = 4096;

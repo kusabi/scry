@@ -5,6 +5,7 @@ mod classes;
 mod code;
 mod convert;
 mod files;
+mod follow;
 mod functions;
 mod hints;
 mod objects;
@@ -237,7 +238,7 @@ impl Engine {
 
             request @ (R::Pointer(_) | R::Pointers(_)) => self.pointer_request(request),
 
-            request @ (R::Object(_) | R::Known | R::Suggested | R::LookAt { .. } | R::FindValue(_)) => {
+            request @ (R::Object(_) | R::Known | R::Suggested | R::LookAt { .. } | R::Follow(_) | R::FindValue(_)) => {
                 self.object_request(request)
             }
 

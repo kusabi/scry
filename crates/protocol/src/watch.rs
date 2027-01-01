@@ -66,6 +66,7 @@ impl Request {
                 | Request::Known
                 | Request::Suggested
                 | Request::LookAt { .. }
+                | Request::Follow(_)
                 | Request::FindValue(_)
                 | Request::Functions
                 | Request::Connections { .. }

@@ -140,7 +140,7 @@ export function List<T>(props: {
         className={["item", picked && "selected", props.classOf?.(item)].filter(Boolean).join(" ")}
         style={{ height: ROW, top: row * ROW }}
         onClick={(event) => {
-          if (!(event.target as Element).closest("button, input")) pick(row, event);
+          if (!(event.target as Element).closest("button, input, select")) pick(row, event);
         }}
         onDoubleClick={() => props.onOpen?.(item, row)}
       >

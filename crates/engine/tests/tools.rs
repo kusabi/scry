@@ -180,6 +180,26 @@ fn objects_have_types_fields_and_globals() {
     assert!(line.field.is_some());
     assert_eq!((line.name.as_str(), line.type_name.as_deref()), ("next", Some("Unnamed 1")));
 
+    // The second object of the chain is of the type that was made for it, which gets a field now.
+    let value =
+        FieldEdit { offset: "8".into(), name: "value".into(), kind: "8 Bytes".into(), size: 8, points_to: None };
+    ask(
+        &engine,
+        Request::Object(ObjectDo::EditField { of: "Unnamed 1".into(), field: None, change: value, global: None }),
+    );
+    let follow = |levels: usize, turned: &[(&str, bool)]| {
+        let turned = turned.iter().map(|(field, on)| (format!("{way}{field}"), *on)).collect();
+        let wish = Follow { way: way.clone(), type_name: "Node".into(), levels, turned, once: true };
+        reply!(Follow, &engine, Request::Follow(wish))
+    };
+    let all = follow(1, &[]);
+    assert_eq!((all.len(), all[0].lines[0].to, all[1].level), (2, Some(1), 1));
+    assert_eq!(all[1].way, format!("[{way}+10]"));
+    assert_eq!(all[1].lines[0].line.values[0].as_deref(), Some("4242"));
+    let closed = follow(1, &[("+10", false)]);
+    assert!(closed.len() == 1 && closed[0].lines[0].leads);
+    assert_eq!(follow(0, &[("+10", true)]).len(), 2);
+
     let change = GlobalEdit {
         name: "chain".into(),
         address: format!("{:X}", testbed.address("chain_root")),

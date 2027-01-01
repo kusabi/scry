@@ -32,6 +32,13 @@
   --script-number: light-dark(#007d63, #3fdcb9);
   --script-text: light-dark(#bf4600, #ffb454);
   --script-comment: light-dark(#5c596b, #aaa7b8);
+  /* Behind the bytes of each field, in turn. */
+  --band-0: light-dark(#dcd8fb, #38335f);
+  --band-1: light-dark(#cdeee0, #1f4a3c);
+  --band-2: light-dark(#fbe3c2, #55401f);
+  --band-3: light-dark(#d0e3fb, #25405f);
+  --band-4: light-dark(#f8d5dc, #56303b);
+  --band-5: light-dark(#e2eab9, #434a20);
   --shadow: 0 1px 2px light-dark(rgb(40 30 90 / 14%), rgb(0 0 0 / 45%));
   --mono: "Cascadia Mono", Consolas, monospace;
   --round: 7px;

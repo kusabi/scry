@@ -6,8 +6,8 @@ import { Mark } from "./Mark";
 import { parts } from "./names";
 
 const MENU = [
-  "Add class to types",
-  "Show type of class",
+  "Add class to data structures",
+  "Show data structure of class",
   "Copy class name",
   null,
   "Read classes again",

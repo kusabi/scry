@@ -1,62 +1,478 @@
-/* The page Data */
-.list .item > .part {
+/* The page Data. First its list on the left. */
+.list .item.part {
+  grid-template-columns: 22px auto 1fr auto;
+  background: var(--soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+.list .item.part > span {
+  padding: 0;
+}
+.list .item.part > button {
+  width: 26px;
+  min-height: 22px;
+  margin-right: 2px;
+  padding: 0;
+  border-radius: 5px;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+}
+.list .item.part > button:hover {
+  background: var(--press);
+}
+/* Under the title of their part, not under its arrow. */
+.list .item.known {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-left: 22px;
+}
+.list .item.known > :first-child {
+  padding-left: 0;
+}
+.list .item.known > input:not([type="checkbox"]) {
+  grid-column: 1 / -1;
+  min-height: 24px;
+  margin-left: -8px;
+  padding: 0 7px;
+}
+.list .item.known:has(> .dim:only-child):hover {
+  background: none;
+}
+.chevron {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+}
+svg.chevron,
+.chevron > svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.list .item > svg.chevron {
+  justify-self: center;
+  padding: 0;
+  overflow: visible;
+}
+svg.chevron.open,
+.chevron.open > svg {
+  rotate: 90deg;
+}
+
+/* What is looked at, and how. */
+.object-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px calc(var(--inset) + var(--pad)) 4px;
+}
+.object-head > label,
+label.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.object-head > .where {
+  flex: 1;
+  min-width: 220px;
+}
+.object-head select {
+  min-width: 150px;
+  max-width: 260px;
+}
+.object-head > .step {
+  width: 30px;
+  padding: 0;
+  background: none;
+}
+.object-head > .step + label {
+  margin-left: 4px;
+}
+.is-global {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
 }
-.list .item > .unnamed {
-  color: var(--dim);
-  font-style: italic;
+.views {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 38px;
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--line);
 }
+.views > button {
+  align-self: end;
+  height: 34px;
+  margin-bottom: -1px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--dim);
+}
+.views > button:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+.views > button[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.views > .slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 3px var(--pad);
+}
+.slot :is(button, select, input.bytes) {
+  min-height: 26px;
+}
+input.bytes {
+  width: 70px;
+}
+.object-problem {
+  flex: none;
+  padding: 6px calc(var(--inset) + var(--pad));
+}
+.object-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A place, in any view. */
 .list .item.place.guessed {
   color: var(--dim);
 }
-.list .item > .pointer {
+.list .item .pointer {
   color: var(--pointer);
-}
-.list .item > .differs {
-  color: var(--changed);
-  font-weight: 600;
 }
 .list .item > .kind {
   color: var(--dim);
 }
-.row.head > .compared {
+.list .item > .differs {
+  font-weight: 600;
+}
+.list .item > .tells {
+  color: var(--accent);
+  font-weight: 600;
+}
+.list .item > .moved {
+  color: var(--changed);
+  font-weight: 600;
+}
+.object-view .item :is(input:not([type="checkbox"]), select),
+.place-strip :is(input, select),
+.graph :is(input, select) {
+  min-height: 22px;
+  margin-left: -8px;
+  padding: 0 7px;
+}
+.list .item > .last {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.last > .value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.go-in {
+  flex: none;
+  min-height: 20px;
+  padding: 0 8px;
+  border-radius: 5px;
+  line-height: 1;
+}
+.row.head > .compared {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 .compared > span {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .compared > button {
-  min-height: 0;
+  min-height: 20px;
   padding: 0 6px;
   background: none;
+}
+.compared > .group {
+  background: var(--soft);
+  font-weight: 600;
+  opacity: 1;
+}
+.compared > .group.b {
+  background: var(--selected);
+  color: var(--accent);
 }
 .row.head.paths {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
-.bar > input.bytes {
-  flex: 0 0 76px;
+
+/* What is in something, a step further in. */
+.list .item > .into {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 2px;
+  padding-left: calc(6px + var(--depth, 0) * var(--indent));
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0 9px,
+      var(--guide) 9px 10px,
+      transparent 10px var(--indent)
+    )
+    6px 0 / calc(var(--depth, 0) * var(--indent)) 100% no-repeat;
 }
-.bar > .notice {
-  margin: 0;
+.into > .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.pane-head .segments {
+/* What sticks out of it is cut off. */
+.object-view .into > .name > input:not([type="checkbox"]) {
+  margin-left: 0;
+}
+.json .name {
+  color: var(--script-name);
+}
+.list .json .number {
+  color: var(--script-number);
+}
+.list .json .text {
+  color: var(--script-text);
+}
+.list .json :is(.null, .bracket) {
+  color: var(--dim);
+}
+
+/* Memory */
+.row.head.bytes-row,
+.list .item.bytes-row {
+  grid-template-columns: 60px 50ch 18ch minmax(0, 1fr);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.row.head.bytes-row > span {
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+.list .item.bytes-row:hover {
+  background: none;
+}
+.list .item > :is(.bytes-of, .text-of) {
+  display: flex;
+  padding: 0;
+}
+.bytes-of > span {
+  width: 3ch;
+  text-align: center;
+}
+.text-of > span {
+  width: 1ch;
+}
+.bytes-of > .band.first,
+.text-of > .band.first {
+  box-shadow: inset 1px 0 var(--guide);
+}
+.band-0 {
+  --band: var(--band-0);
+}
+.band-1 {
+  --band: var(--band-1);
+}
+.band-2 {
+  --band: var(--band-2);
+}
+.band-3 {
+  --band: var(--band-3);
+}
+.band-4 {
+  --band: var(--band-4);
+}
+.band-5 {
+  --band: var(--band-5);
+}
+.band,
+.chip {
+  background: var(--band);
+}
+.bytes-row .selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.list .item > .names {
+  display: flex;
+  gap: 4px;
+}
+.chip {
   flex: none;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font:
+    12px / 1 "Segoe UI Variable Text",
+    "Segoe UI",
+    sans-serif;
 }
-.pane-head .segments > button {
-  padding: 0 10px;
+.chip.goes-on {
+  opacity: 0.55;
 }
-/* Below a global, as high as what is in it. */
-.type-form {
+/* The chosen place of what shows no lines: to read it all, and to change it. */
+.place-strip {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 36px;
+  padding: 0 calc(var(--inset) + var(--pad));
   border-top: 1px solid var(--line);
+  background: var(--back);
 }
-.type-form > .fields {
-  flex: none;
+.place-strip > * {
+  white-space: nowrap;
 }
-.type-form > .actions {
-  border-top: 0;
+.place-strip > .value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Graph. The sizes are those of GraphView.tsx. */
+.graph {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px;
+}
+.graph:active {
+  cursor: grabbing;
+}
+.scene {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.scene > svg {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--pointer);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.scene circle {
+  fill: var(--pointer);
+  stroke: none;
+}
+.scene .near {
+  stroke-width: 2.5;
+}
+.scene .far {
+  opacity: 0.3;
+}
+.box {
+  position: absolute;
+  border-radius: var(--round);
+  background: var(--sheet);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  cursor: default;
+}
+.box.first {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.box.chosen {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.box > .title,
+.box > .field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 var(--pad);
+  white-space: nowrap;
+}
+.box > .title {
+  justify-content: space-between;
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--soft);
+  font-weight: 600;
+  cursor: move;
+}
+.box > .field:hover {
+  background: var(--hover);
+}
+.box > .field.selected {
+  background: var(--selected);
+}
+.field > .name {
+  flex: 0 0 42%;
+  color: var(--dim);
+}
+.field > .value {
+  flex: 1;
+  min-width: 0;
+}
+.field > .pointer {
+  color: var(--pointer);
+}
+.field > :is(.name, .value),
+.title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.connector {
+  position: absolute;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  min-height: 0;
+  padding: 0;
+  border: 1.5px solid var(--pointer);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+.connector.on,
+.connector:hover:not(:disabled) {
+  background: var(--pointer);
+}
+.graph > .note {
+  position: absolute;
+  bottom: 8px;
+  left: var(--pad);
 }

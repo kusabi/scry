@@ -1,7 +1,8 @@
-import { type CSSProperties, type HTMLAttributes, useState } from "react";
+import type { CSSProperties, HTMLAttributes } from "react";
 import { type Act, ask, openWindow } from "../engine";
 import { goTo } from "../go";
 import type { Edit, EntryRow, GroupEdit, GroupRow, Notation } from "../protocol";
+import { TextBox } from "../TextBox";
 import { hasLength, isBits, KindSelect, kindName, notationsOf, styleName } from "../values";
 
 export type Field = Exclude<Edit["field"], "notation" | "style" | "hideWhenOff">;
@@ -232,23 +233,3 @@ const notationName = ({ kind, notation }: { kind: EntryRow["kind"]; notation: No
   notationsOf(kind).length > 0 && notation !== (isBits(kind) ? "unsigned" : "signed")
     ? `, ${notation}`
     : "";
-
-/** Enter keeps the text, Escape or leaving drops it. */
-function TextBox(props: { start: string; onSave: (text: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState(props.start === "??" ? "" : props.start);
-  return (
-    <input
-      // biome-ignore lint/a11y/noAutofocus: it was just asked for
-      autoFocus
-      spellCheck={false}
-      value={text}
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") props.onSave(text);
-        if (e.key === "Escape") props.onCancel();
-      }}
-      onBlur={props.onCancel}
-    />
-  );
-}

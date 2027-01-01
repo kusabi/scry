@@ -6,8 +6,8 @@ use crate::{
 };
 use crate::{
     ChangedView, CheckView, ClassDo, ClassName, ClassView, ClassesView, ConnectionsView, ConsoleView, EntryKeys,
-    FindValue, FunctionRow, KnownView, NamedValue, ObjectDo, ObjectView, OptionDo, OptionsView, PointerDo,
-    PointersView, ScriptDo, StudyView, SuggestedView, TextOf, TraceDo, TraceView, ValuePath,
+    FindValue, Follow, FunctionRow, KnownView, NamedValue, ObjectDo, ObjectNode, ObjectView, OptionDo, OptionsView,
+    PointerDo, PointersView, ScriptDo, StudyView, SuggestedView, TextOf, TraceDo, TraceView, ValuePath,
 };
 pub use kinds::{Access, BreakKind, CodeFind, Edit, GroupEdit, StepKind};
 use serde::{Deserialize, Serialize};
@@ -386,6 +386,8 @@ pub enum Request {
         /// In bytes. Without it as much as the type has, and a little more.
         size: Option<usize>,
     },
+    /// An object of a type, and those that its fields lead to.
+    Follow(Follow),
     FindValue(FindValue),
 
     // Functions, and the classes that a program was built with.
@@ -512,6 +514,7 @@ pub enum Reply {
     Known(KnownView),
     Suggested(SuggestedView),
     LookAt(ObjectView),
+    Follow(Vec<ObjectNode>),
     FindValue(Vec<ValuePath>),
     Functions(Vec<FunctionRow>),
     Connections(ConnectionsView),

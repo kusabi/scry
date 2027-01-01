@@ -346,6 +346,58 @@ leads: Address | null,
 values: Array<string | null>, };
 
 /**
+ * Which objects to read, from one of them on.
+ */
+export type Follow = { 
+/**
+ * The first object. Empty to see only what its type has.
+ */
+way: string, typeName: string, 
+/**
+ * How many steps away from it are read by themselves.
+ */
+levels: number, 
+/**
+ * Fields, by the way to them, that are followed or not whatever `levels` says.
+ */
+turned: { [key in string]: boolean }, 
+/**
+ * An object that several fields lead to comes once. Else once for each of them.
+ */
+once: boolean, };
+
+/**
+ * One object of several, with the fields of its type.
+ */
+export type ObjectNode = { way: string, typeName: string, address: Address | null, 
+/**
+ * Why it cannot be shown.
+ */
+problem: string | null, 
+/**
+ * Steps away from the first one.
+ */
+level: number, lines: Array<WayLine>, };
+
+export type WayLine = { 
+/**
+ * Its `values` has one.
+ */
+line: ObjectLine, 
+/**
+ * The way to the place.
+ */
+way: string, 
+/**
+ * There is an object with fields at the other end, or in it.
+ */
+leads: boolean, 
+/**
+ * That object, by its number in the list, if it was followed.
+ */
+to: number | null, };
+
+/**
  * Looks for a value through the pointers of an object.
  */
 export type FindValue = { 

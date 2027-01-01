@@ -1,10 +1,10 @@
 //! What the table knows of the program's objects, and what is in one of them.
 
 use crate::table::step;
-use crate::{Engine, Own, convert, process};
+use crate::{Engine, Own, convert, follow, process};
 use scry_core::Memory;
 use scry_core::address::describe;
-use scry_core::find_value::{Path, find, follow, holds};
+use scry_core::find_value::{self, Path, find, holds};
 use scry_core::process::Process;
 use scry_core::value::{Style, ValueType};
 use scry_protocol::{
@@ -160,7 +160,7 @@ pub struct Places {
 }
 
 impl Places {
-    fn refresh(&mut self, session: &Session, process: &Process) {
+    pub fn refresh(&mut self, session: &Session, process: &Process) {
         let is_old = |(at, revision): &(Instant, u64)| {
             at.elapsed() > Duration::from_secs(5) || *revision != session.process_revision
         };
@@ -206,13 +206,23 @@ fn guess(bytes: &[u8], offset: i64, pointer_size: usize, places: &Places) -> (&'
     if float != 0.0 && (1e-4..1e7).contains(&float.abs()) { ("Float", 4) } else { ("4 Bytes", 4) }
 }
 
-struct Column {
+/// The memory of one object.
+pub struct Column {
     bytes: Vec<u8>,
     failed: Vec<Range<usize>>,
 }
 
+impl Column {
+    /// None if nothing of it can be read.
+    pub fn read(process: &Process, at: u64, size: usize) -> Option<Column> {
+        let mut bytes = vec![0; size];
+        let failed = process.read_parts(at, &mut bytes);
+        (failed.first() != Some(&(0..size))).then_some(Column { bytes, failed })
+    }
+}
+
 /// Something at a place: a field, or a guess.
-struct Spot {
+pub struct Spot {
     field: Option<u64>,
     offset: i64,
     size: usize,
@@ -258,7 +268,7 @@ fn pointer_at(bytes: &[u8]) -> u64 {
     u64::from_le_bytes(all)
 }
 
-fn size_of_type(session: &Session, name: &str, depth: usize) -> Option<usize> {
+pub fn size_of_type(session: &Session, name: &str, depth: usize) -> Option<usize> {
     let structure = session.find_structure(name)?;
     let fields = session.table.fields(structure);
     let end = |f: &Field| {
@@ -267,6 +277,43 @@ fn size_of_type(session: &Session, name: &str, depth: usize) -> Option<usize> {
         (f.offset.max(0) as usize).saturating_add(size.saturating_mul((f.repeat as usize).max(1)))
     };
     Some(fields.iter().map(end).max().unwrap_or(0))
+}
+
+/// The places of all fields, in the order in which they lie.
+pub fn all_spots(session: &Session, fields: &[Field], pointer_size: usize) -> Vec<Spot> {
+    let size_of = |name: &str| size_of_type(session, name, 1);
+    let mut spots: Vec<Spot> =
+        fields.iter().filter(|f| f.offset >= 0).flat_map(|f| spots_of(f, &size_of, pointer_size)).collect();
+    spots.sort_by_key(|s| s.offset);
+    spots
+}
+
+/// What is at a place, in each of the objects.
+pub fn line_of(session: &Session, places: &Places, spot: Spot, columns: &[Option<Column>]) -> ObjectLine {
+    let part = spot.offset as usize..spot.offset as usize + spot.size;
+    let bytes = |column: &Option<Column>| {
+        let column = column.as_ref()?;
+        let is_there = !column.failed.iter().any(|f| f.start < part.end && part.start < f.end);
+        column.bytes.get(part.clone()).filter(|_| is_there).map(<[u8]>::to_vec)
+    };
+    let value = |column: &Option<Column>| {
+        let bytes = bytes(column)?;
+        Some(match spot.read {
+            Some(kind) => shown(session, kind, &bytes),
+            None => format!("{} bytes", spot.size),
+        })
+    };
+    let leads = columns.first().and_then(bytes).filter(|_| spot.kind == "Pointer");
+    ObjectLine {
+        values: columns.iter().map(value).collect(),
+        leads: leads.map(|b| pointer_at(&b)).filter(|to| places.holds(*to)).map(Address),
+        offset: spot.offset,
+        field: spot.field,
+        name: spot.name,
+        kind: spot.kind,
+        size: spot.size as u32,
+        type_name: spot.type_name,
+    }
 }
 
 pub fn look_at(
@@ -289,12 +336,8 @@ pub fn look_at(
             _ if way.trim().is_empty() => Err("say where it is".into()),
             None => Err("attach to a program to see it".into()),
             Some(process) => session.eval(way).and_then(|at| {
-                let mut bytes = vec![0; size];
-                let failed = process.read_parts(at, &mut bytes);
-                if failed.first() == Some(&(0..size)) {
-                    return Err(format!("{at:X} cannot be read"));
-                }
-                Ok((at, Column { bytes, failed }))
+                let column = Column::read(process, at, size).ok_or_else(|| format!("{at:X} cannot be read"))?;
+                Ok((at, column))
             }),
         };
         let (address, problem, column) = match found {
@@ -307,11 +350,7 @@ pub fn look_at(
     if let Some(process) = &process {
         own.places.refresh(session, process);
     }
-    let mut spots: Vec<Spot> = {
-        let size_of = |name: &str| size_of_type(session, name, 1);
-        fields.iter().filter(|f| f.offset >= 0).flat_map(|f| spots_of(f, &size_of, pointer_size)).collect()
-    };
-    spots.sort_by_key(|s| s.offset);
+    let mut spots = all_spots(session, &fields, pointer_size);
     // What is most likely between those that are known.
     let there: Vec<&Column> = columns.iter().flatten().take(4).collect();
     let mut gaps = Vec::new();
@@ -345,32 +384,7 @@ pub fn look_at(
     }
     spots.extend(gaps);
     spots.sort_by_key(|s| s.offset);
-    for spot in spots {
-        let part = spot.offset as usize..spot.offset as usize + spot.size;
-        let bytes = |column: &Option<Column>| {
-            let column = column.as_ref()?;
-            let is_there = !column.failed.iter().any(|f| f.start < part.end && part.start < f.end);
-            column.bytes.get(part.clone()).filter(|_| is_there).map(<[u8]>::to_vec)
-        };
-        let value = |column: &Option<Column>| {
-            let bytes = bytes(column)?;
-            Some(match spot.read {
-                Some(kind) => shown(session, kind, &bytes),
-                None => format!("{} bytes", spot.size),
-            })
-        };
-        let leads = columns.first().and_then(bytes).filter(|_| spot.kind == "Pointer");
-        view.lines.push(ObjectLine {
-            values: columns.iter().map(value).collect(),
-            leads: leads.map(|b| pointer_at(&b)).filter(|to| own.places.holds(*to)).map(Address),
-            offset: spot.offset,
-            field: spot.field,
-            name: spot.name,
-            kind: spot.kind,
-            size: spot.size as u32,
-            type_name: spot.type_name,
-        });
-    }
+    view.lines = spots.into_iter().map(|spot| line_of(session, &own.places, spot, &columns)).collect();
     Ok(view)
 }
 
@@ -444,6 +458,7 @@ impl Engine {
             Request::LookAt { ways, type_name, size } => {
                 return look_at(&mut own, session, &ways, type_name.as_deref(), size).map(Reply::LookAt);
             }
+            Request::Follow(wish) => return follow::follow(&mut own, session, &wish).map(Reply::Follow),
             Request::Object(what) => what,
             _ => return Err("that is not about objects".into()),
         };
@@ -543,7 +558,7 @@ impl Engine {
         let row = |path: Path| ValuePath {
             text: path.text(),
             way: path.way(wish.way.trim()),
-            value: follow(&*process, base, size, &path)
+            value: find_value::follow(&*process, base, size, &path)
                 .and_then(|at| process.read_vec(at, kind.size()))
                 .map(|bytes| kind.format(&bytes, style)),
             offsets: path.offsets,

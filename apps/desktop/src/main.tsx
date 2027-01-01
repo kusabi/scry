@@ -10,6 +10,7 @@ import { AddAddress } from "./popups/AddAddress";
 import { Detach } from "./popups/Changed";
 import { Collector } from "./popups/Collector";
 import { Commands } from "./popups/Commands";
+import { Global } from "./popups/Global";
 import { PointerPath } from "./popups/PointerPath";
 import { Processes } from "./popups/Processes";
 import { Question, ScriptBox } from "./popups/Question";
@@ -52,6 +53,8 @@ function Window({ label }: { label: string }) {
   if (label === "detach-restart") return <Detach then="restart" />;
   if (label === "detach-exit") return <Detach then="exit" />;
   if (label.startsWith("path-")) return <PointerPath id={Number(label.slice("path-".length))} />;
+  if (label === "global-new") return <Global id={null} />;
+  if (label.startsWith("global-")) return <Global id={Number(label.slice("global-".length))} />;
   if (label.startsWith("values-")) {
     return <SetValues ids={label.slice("values-".length).split("-").map(Number)} />;
   }

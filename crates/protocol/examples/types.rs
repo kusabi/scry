@@ -129,6 +129,9 @@ fn main() -> std::io::Result<()> {
         of::<ObjectView>(config),
         of::<ObjectColumn>(config),
         of::<ObjectLine>(config),
+        of::<Follow>(config),
+        of::<ObjectNode>(config),
+        of::<WayLine>(config),
         of::<FindValue>(config),
         of::<ValuePath>(config),
         of::<FunctionRow>(config),
@@ -166,7 +169,7 @@ fn main() -> std::io::Result<()> {
         of::<ChangedRow>(config),
     ];
     let head = "// Made from crates/protocol by `just types`. Do not edit.\n";
-    let uses_shown = "import type { ChangedView, CheckView, ClassDo, ClassName, ClassUse, ClassView, ClassesView, ConnectionsView, ConsoleView, EntryKeys, FindValue, FunctionRow, HotkeyRow, KnownView, NamedValue, ObjectDo, ObjectView, OptionDo, OptionsView, PointerDo, PointersView, ScriptDo, StudyView, SuggestedView, TextOf, TraceDo, TraceView, ValuePath } from \"./protocolTools\";\nimport type { Failure, HitRow, MessageRow, ModuleRow, RegionRow, Status } from \"./protocolStatus\";\nimport type { CodeHit, CodeLine, FrameRow, ReachedRow, RegistersView, Replacement, StackWord, TouchView } from \"./protocolCode\";\nexport * from \"./protocolStatus\";\nexport * from \"./protocolCode\";\nexport * from \"./protocolTools\";\n";
+    let uses_shown = "import type { ChangedView, CheckView, ClassDo, ClassName, ClassUse, ClassView, ClassesView, ConnectionsView, ConsoleView, EntryKeys, FindValue, Follow, FunctionRow, HotkeyRow, KnownView, NamedValue, ObjectDo, ObjectNode, ObjectView, OptionDo, OptionsView, PointerDo, PointersView, ScriptDo, StudyView, SuggestedView, TextOf, TraceDo, TraceView, ValuePath } from \"./protocolTools\";\nimport type { Failure, HitRow, MessageRow, ModuleRow, RegionRow, Status } from \"./protocolStatus\";\nimport type { CodeHit, CodeLine, FrameRow, ReachedRow, RegistersView, Replacement, StackWord, TouchView } from \"./protocolCode\";\nexport * from \"./protocolStatus\";\nexport * from \"./protocolCode\";\nexport * from \"./protocolTools\";\n";
     let uses_tools =
         "import type { Address, ValueType } from \"./protocol\";\nimport type { CodeToken } from \"./protocolCode\";\n";
     let uses_asked = "import type { BoxView, QuestionView, RecoveryRow, SpeedView } from \"./protocolTools\";\nimport type { Access, Address, BreakKind, Notation, Style, ValueType } from \"./protocol\";\nimport type { CodeLine, CodeSearchState, Collected, PatchRow } from \"./protocolCode\";\n";
