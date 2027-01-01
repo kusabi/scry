@@ -1,6 +1,7 @@
 //! Lua functions that only tell: about the program, its modules and code, and about keys and controllers.
 //!
-//! Nothing here opens a file or looks at another program, except that a module of the program says its version.
+//! Nothing here opens a file or a program. A module of the program says its version, and decided by the human: any
+//! program's process id can be asked for by its name.
 
 use crate::lua::table_script::World;
 use crate::lua::write::change;
@@ -9,7 +10,7 @@ use scry_core::Memory;
 use scry_core::address::{module_at, module_named};
 use scry_core::code::Disassembler;
 use scry_core::keys;
-use scry_core::process::{Module, file_version};
+use scry_core::process::{self, Module, file_version};
 
 /// The version of the original that tables are told, so that they do not turn away. A choice of the AI.
 const CE_VERSION: f64 = 7.5;
@@ -26,6 +27,31 @@ fn module(lua: &Lua, name: &str) -> mlua::Result<Option<Module>> {
 
 pub(crate) fn setup(lua: &Lua) -> mlua::Result<()> {
     let globals = lua.globals();
+
+    // A stand-in: it opens nothing and attaches to nothing, and only says whether Scry has this one.
+    let open = |lua: &Lua, which: Value| {
+        let w = world(lua)?;
+        Ok(w.process.as_ref().is_some_and(|process| match &which {
+            Value::Integer(pid) => *pid == i64::from(process.pid),
+            Value::String(name) => name.to_string_lossy().eq_ignore_ascii_case(&process.name),
+            _ => false,
+        }))
+    };
+    globals.set("openProcess", lua.create_function(open)?)?;
+
+    // Tables ask this to stay away while an anti-cheat runs, so the answer is the true one.
+    let pid_of = |lua: &Lua, name: String| {
+        let own = change(lua, |w| {
+            w.on_time()?;
+            Ok(w.process.as_ref().filter(|p| p.name.eq_ignore_ascii_case(&name)).map(|p| p.pid))
+        })?;
+        if own.is_some() {
+            return Ok(own);
+        }
+        let all = process::list().map_err(|e| mlua::Error::runtime(format!("cannot list the programs: {e}")))?;
+        Ok(all.into_iter().find(|p| p.name.eq_ignore_ascii_case(&name)).map(|p| p.pid))
+    };
+    globals.set("getProcessIDFromProcessName", lua.create_function(pid_of)?)?;
 
     // Of the program that Scry has only: others stay closed.
     let modules = |lua: &Lua, pid: Option<i64>| {

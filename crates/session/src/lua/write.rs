@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// All that change the game, run code in it, or go on later.
-pub(crate) const WRITERS: [&str; 18] = [
+pub(crate) const WRITERS: [&str; 19] = [
     "mono_compile_method",
     "autoAssemble",
     "executeCode",
@@ -39,6 +39,7 @@ pub(crate) const WRITERS: [&str; 18] = [
     "copyMemory",
     "allocateMemory",
     "deAlloc",
+    "speedhack_setSpeed",
 ];
 
 /// More than any script needs. It has to fit in our own memory as well.
@@ -87,6 +88,8 @@ pub(crate) struct Writing {
     pub most_wait: Duration,
     /// Functions of the game that go on after somebody waited for them.
     pub running: SharedRunning,
+    /// The game speed it wants. The session sets it, see `Session::take_in`.
+    pub speed: Option<f64>,
     /// The turn of the cheat that it runs for, see `On::number`. Timers are its own.
     pub owner: u64,
 }
@@ -462,6 +465,19 @@ pub(crate) fn setup(lua: &Lua, native: &Table) -> mlua::Result<()> {
         })
     };
     globals.set("copyMemory", lua.create_function(copy)?)?;
+
+    let speed = |lua: &Lua, value: Value| {
+        let name = "speedhack_setSpeed";
+        let speed = number(lua, name, value)?;
+        change(lua, |w| {
+            scry_core::speed::check(speed)?;
+            if !w.block.as_ref().is_some_and(|block| block.is_check) {
+                w.writing.speed = Some(speed);
+            }
+            Ok(())
+        })
+    };
+    globals.set("speedhack_setSpeed", lua.create_function(speed)?)?;
 
     native.set("scan", lua.create_function(scan)?)?;
     native.set("run", lua.create_function(|lua, ()| change(lua, |w| Ok(w.writing.run)))?)?;

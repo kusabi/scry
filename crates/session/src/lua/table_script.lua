@@ -284,11 +284,28 @@ for name in pairs(form_values) do
   form_does["get" .. name] = function() return form_values[name] end
   form_does["set" .. name] = function(a, b) if b == nil then b = a end form_values[name] = b end
 end
+-- Menus: what a script puts there is kept, and nothing is shown or clicked.
+local function menu_item()
+  local item = { Caption = "", Name = "", Visible = true, Enabled = true, Count = 0 }
+  -- Called with a dot or a colon, as tables do both.
+  function item.add(a, b)
+    item[item.Count] = b or a
+    item.Count = item.Count + 1
+  end
+  function item.destroy() end
+  return item
+end
+function createMenuItem() return menu_item() end
+form_does.Menu = { Items = menu_item() }
+-- Parts of the window that tables hide to make it smaller.
+for name in string.gmatch("Splitter1 Panel4 Panel5", "%S+") do form_does[name] = { Visible = true } end
+-- Tables look for these, and do without.
+local not_there = { Edit3 = true }
 local main_form = setmetatable_({}, {
   __index = function(_, key)
     local value = form_values[key]
     if value == nil then value = form_does[key] end
-    if value == nil then native.deny("getMainForm()." .. tostring(key)) end
+    if value == nil and not not_there[key] then native.deny("getMainForm()." .. tostring(key)) end
     return value
   end,
   __newindex = function(_, key, value) form_values[key] = value end,
