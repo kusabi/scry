@@ -15,6 +15,8 @@ const F3: u16 = 114;
 struct Bench {
     session: Arc<Mutex<Session>>,
     down: Arc<Mutex<Vec<u16>>>,
+    /// These go down in the middle of the next look, right after its first key was read.
+    late: Arc<Mutex<Vec<u16>>>,
     front: Arc<AtomicU32>,
     /// How often the keys were looked at, and when that was last.
     looks: Arc<Mutex<(u32, Instant)>>,
@@ -25,23 +27,26 @@ impl Bench {
     fn new() -> Self {
         let session = Session::start();
         let (down, front) = (Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU32::new(std::process::id())));
+        let late = Arc::new(Mutex::new(Vec::new()));
         let looks = Arc::new(Mutex::new((0, Instant::now())));
         {
             let mut s = session.lock().unwrap();
-            let (keys, window, looks) = (down.clone(), front.clone(), looks.clone());
+            let (keys, window, late, looks) = (down.clone(), front.clone(), late.clone(), looks.clone());
             s.hotkeys.keyboard.is_down = Arc::new(move |key| {
-                let mut looks = looks.lock().unwrap();
+                let (mut looks, mut keys) = (looks.lock().unwrap(), keys.lock().unwrap());
+                let is_down = keys.contains(&key);
                 // One look asks for several keys at once, and the next comes 10 ms later.
                 if looks.1.elapsed() > Duration::from_millis(5) {
                     looks.0 += 1;
+                    keys.append(&mut late.lock().unwrap());
                 }
                 looks.1 = Instant::now();
-                keys.lock().unwrap().contains(&key)
+                is_down
             });
             s.hotkeys.keyboard.front = Arc::new(move || window.load(Relaxed));
             s.apply(Action::Attach(std::process::id())).unwrap();
         }
-        Bench { session, down, front, looks }
+        Bench { session, down, late, front, looks }
     }
 
     fn with<R>(&self, work: impl FnOnce(&mut Session) -> R) -> R {
@@ -187,6 +192,13 @@ fn one_key_turns_several_cheats_on_and_off() {
     bench.press(&[F2]);
     bench.until("both off", |s| !s.is_active(script) && !s.is_active(value));
     assert_eq!(peek(&hp), 5);
+
+    // Pressed during a look, it is still one press for both: the value must not be frozen before the script ran.
+    bench.late.lock().unwrap().push(F2);
+    bench.until("both on again", |s| s.is_active(script) && s.is_active(value));
+    // Long enough for a frozen value to be written again.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(peek(&hp), 42);
 }
 
 #[test]

@@ -8,6 +8,7 @@ use scry_core::keys;
 use scry_core::scan::Results;
 use scry_core::value::{Style, ValueType};
 use scry_table::{Hotkey, NodeId};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, TryLockError, Weak};
 use std::time::{Duration, Instant};
 
@@ -237,7 +238,10 @@ impl Listener {
     }
 
     fn are_down(&self) -> Vec<bool> {
-        (0..self.known.len()).map(|i| self.known.keys(i).iter().all(|k| (self.keyboard.is_down)(*k))).collect()
+        // Each key is read once, or one pressed meanwhile would be down for some of those that share it only.
+        let mut read = HashMap::new();
+        let mut is_down = |key: u16| *read.entry(key).or_insert_with(|| (self.keyboard.is_down)(key));
+        (0..self.known.len()).map(|i| self.known.keys(i).iter().all(|k| is_down(*k))).collect()
     }
 }
 
