@@ -4,6 +4,7 @@ pub mod block;
 pub mod boxes;
 pub mod code;
 pub mod consent;
+pub mod info;
 pub mod mono;
 pub mod records;
 pub mod table_script;

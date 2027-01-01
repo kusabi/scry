@@ -111,7 +111,7 @@ fn a_block_that_cannot_run_changes_nothing() {
         (on("pcall(starts, 1)\nregisterSymbol('blk_no', 1)"), "it needs executeCodeLocal"),
         (on("starts(1)"), "line 5: it needs executeCodeLocal"),
         (on("assemble([[ x ]])"), "it needs assemble"),
-        (on("local p = createMemScan()"), "it needs createMemScan"),
+        (on("local p = createForm()"), "it needs createForm"),
         (on("createThread(print)"), "it needs createThread"),
         (on("saveTable('x.CT')"), "it needs saveTable"),
         (on("local o = io\no.open('x', 'w')"), "it needs io"),

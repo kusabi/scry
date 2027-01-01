@@ -164,6 +164,12 @@ pub fn describe(address: u64, modules: &[Module]) -> String {
     }
 }
 
+/// The module that a script means. `$process` is what the original calls the program itself.
+pub fn module_named<'a>(modules: &'a [Module], process: &str, wanted: &str) -> Option<&'a Module> {
+    let wanted = if wanted.eq_ignore_ascii_case("$process") { process } else { wanted };
+    modules.iter().find(|m| m.name.eq_ignore_ascii_case(wanted))
+}
+
 pub fn module_at(address: u64, modules: &[Module]) -> Option<&Module> {
     modules.iter().find(|m| address >= m.base && address - m.base < m.size)
 }

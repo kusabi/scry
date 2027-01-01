@@ -9,6 +9,7 @@ use crate::lua::code::{Assembled, SharedRunning, known_memory};
 use crate::lua::table_script::World;
 use mlua::{Lua, MultiValue, Table, Value};
 use scry_core::Memory;
+use scry_core::address::module_named;
 use scry_core::process::Process;
 use scry_core::scan::Progress;
 use scry_core::script::{Outcome, find_all, find_pattern};
@@ -19,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// All that change the game, run code in it, or go on later.
-pub(crate) const WRITERS: [&str; 17] = [
+pub(crate) const WRITERS: [&str; 18] = [
     "mono_compile_method",
     "autoAssemble",
     "executeCode",
@@ -35,6 +36,7 @@ pub(crate) const WRITERS: [&str; 17] = [
     "writeFloat",
     "writeDouble",
     "writeString",
+    "copyMemory",
     "allocateMemory",
     "deAlloc",
 ];
@@ -43,6 +45,7 @@ pub(crate) const WRITERS: [&str; 17] = [
 const MOST_WRITTEN: usize = 256 << 20;
 const MOST_MEMORY: i64 = 1 << 30;
 const MOST_FOUND: usize = 100_000;
+const MOST_COPIED: i64 = 16 << 20;
 
 /// What several threads add to, such as the memory that all scripts made.
 pub(crate) type Shared<T> = Arc<Mutex<Vec<T>>>;
@@ -427,6 +430,39 @@ pub(crate) fn setup(lua: &Lua, native: &Table) -> mlua::Result<()> {
     };
     globals.set("deAlloc", lua.create_function(give)?)?;
 
+    // Within the game only. The methods that copy from or to the original's own memory are not here.
+    let copy = |lua: &Lua, (from, size, to, method): (Value, Value, Value, Option<i64>)| {
+        let name = "copyMemory";
+        let size = integer(lua, name, size)?;
+        change(lua, |w| {
+            if method.unwrap_or(0) != 0 {
+                return Err(format!("{name}: only from the game to the game"));
+            }
+            if !(1..=MOST_COPIED).contains(&size) {
+                return Err(format!("{name}: {size} is not a size"));
+            }
+            let size = size as usize;
+            let Some(bytes) = w.read(&from, size) else { return Ok(None) };
+            let to = match to {
+                Value::Nil => match &mut w.block {
+                    Some(block) if block.is_check => block.pretend.make(size, None),
+                    _ => {
+                        let journal = w.writing.journal.as_mut().ok_or("attach to a game first")?;
+                        let Some(at) = journal.make(size, None) else { return Ok(None) };
+                        at
+                    }
+                },
+                to => match w.place(&to) {
+                    Some(at) => at,
+                    None => return Ok(None),
+                },
+            };
+            let done = w.write(name, &Value::Integer(to as i64), bytes)?;
+            Ok(done.then_some(to as i64))
+        })
+    };
+    globals.set("copyMemory", lua.create_function(copy)?)?;
+
     native.set("scan", lua.create_function(scan)?)?;
     native.set("run", lua.create_function(|lua, ()| change(lua, |w| Ok(w.writing.run)))?)?;
     let is_foreign = |lua: &Lua, born: Option<u64>| {
@@ -436,9 +472,10 @@ pub(crate) fn setup(lua: &Lua, native: &Table) -> mlua::Result<()> {
 }
 
 /// Where a pattern is: in one module or everywhere, the first or all, and in memory with these properties: `+X-W`.
-type Scan = (Option<String>, String, Option<String>, Option<i64>, Option<String>, bool);
+/// The last two are from where to where.
+type Scan = (Option<String>, String, Option<String>, Option<i64>, Option<String>, bool, Option<i64>, Option<i64>);
 
-fn scan(lua: &Lua, (module, pattern, flags, align, by, is_all): Scan) -> mlua::Result<Option<Vec<i64>>> {
+fn scan(lua: &Lua, (module, pattern, flags, align, by, is_all, from, to): Scan) -> mlua::Result<Option<Vec<i64>>> {
     let fail = mlua::Error::runtime;
     let pattern = parse_pattern(&pattern).map_err(fail)?;
     let (process, modules, progress) = change(lua, |w| {
@@ -446,9 +483,9 @@ fn scan(lua: &Lua, (module, pattern, flags, align, by, is_all): Scan) -> mlua::R
         let process = w.process.clone().ok_or("attach to a game first")?;
         Ok((process, w.modules.clone(), w.progress.clone()))
     })?;
-    let mut bounds = (0, u64::MAX);
+    let mut bounds = (from.map_or(0, |at| at as u64), to.map_or(u64::MAX, |at| at as u64));
     if let Some(name) = module {
-        let Some(module) = modules.iter().find(|m| m.name.eq_ignore_ascii_case(&name)) else { return Ok(None) };
+        let Some(module) = module_named(&modules, &process.name, &name) else { return Ok(None) };
         bounds = (module.base, module.base + module.size);
     }
     let flags = flags.unwrap_or_default().to_uppercase();

@@ -143,11 +143,13 @@ pub fn names(keys: &[u16]) -> String {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct Pad {
-    packet: u32,
-    buttons: u16,
-    triggers: [u8; 2],
-    sticks: [i16; 4],
+pub struct Pad {
+    pub packet: u32,
+    pub buttons: u16,
+    /// Left and right.
+    pub triggers: [u8; 2],
+    /// Left across and up, then the same of the right one.
+    pub sticks: [i16; 4],
 }
 
 impl Pad {
@@ -174,6 +176,11 @@ fn get_state() -> Option<GetState> {
         // SAFETY: this is how Windows declares it.
         (!found.is_null()).then(|| std::mem::transmute::<*const std::ffi::c_void, GetState>(found))
     })
+}
+
+/// A controller as it is now, by its number from 0 to 3. None when it is not there, or has never been touched.
+pub fn pad(number: usize) -> Option<Pad> {
+    pads().get(number).copied().filter(|pad| pad.packet != 0)
 }
 
 /// The controllers now. Asking for one that is not there takes long, so that is done only now and then.

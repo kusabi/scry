@@ -2694,6 +2694,7 @@ dependencies = [
  "mlua",
  "scry-core",
  "scry-table",
+ "scry-testbed",
  "serde",
  "serde_json",
 ]

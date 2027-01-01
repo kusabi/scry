@@ -220,6 +220,12 @@ pub(crate) fn lacks(name: &str) -> String {
     format!("it needs {name}, which Scry does not have yet")
 }
 
+pub(crate) fn neither(name: &str) -> String {
+    format!("it needs {name}, which neither this script, its table nor Scry has{OTHER}")
+}
+
+pub(crate) const OTHER: &str = ". If another script has it, turn that one on first";
+
 /// Tells in plain words when a script asks for something of the original that is not here.
 pub(crate) fn plain(problem: &str) -> String {
     let line = problem.lines().find(|l| !l.trim().is_empty()).unwrap_or(problem);
@@ -228,6 +234,9 @@ pub(crate) fn plain(problem: &str) -> String {
         rest.split_once('\'')
     });
     match missing {
+        // What the original has and we do not fails by name before this, so a function that is not there at all is one
+        // that a script of the table makes.
+        Some((name, _)) if line.contains(&format!("a nil value (global '{name}'")) => neither(name),
         Some((name, _)) => lacks(name),
         None => line.trim_start_matches("runtime error: ").to_string(),
     }
@@ -526,7 +535,11 @@ fn setup(lua: &Lua) -> mlua::Result<(Function, Table, Table)> {
     crate::lua::mono::setup(lua)?;
     crate::lua::timers::setup(lua, &native)?;
     crate::lua::boxes::setup(lua, &native)?;
-    lua.load(include_str!("table_script.lua")).set_name("=scry").call(native)
+    crate::lua::info::setup(lua)?;
+    let out = lua.load(include_str!("table_script.lua")).set_name("=scry").call(&native)?;
+    // After it, so that these use the text functions that can stop.
+    lua.load(include_str!("plain.lua")).set_name("=scry").call::<()>(native)?;
+    Ok(out)
 }
 
 impl World {

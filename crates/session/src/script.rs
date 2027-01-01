@@ -4,6 +4,7 @@ use crate::lua::block::{Blocks, Ended, Job, Work};
 use crate::lua::boxes::Shown;
 use crate::lua::code::Assembled;
 use crate::lua::consent::{Leave, LuaRule, Question};
+use crate::lua::table_script::OTHER;
 use crate::lua::turns::{Before, Changes, FromLua, ToLua};
 use crate::lua::write::Journal;
 use crate::{Action, EntryKind, Running, Session};
@@ -605,9 +606,31 @@ impl Session {
         Ok(true)
     }
 
+    /// When a script needs a function that a script of the table makes, names that one.
+    fn say_which(&self, mut mistake: Mistake) -> Mistake {
+        let Some((_, rest)) = mistake.text.split_once("it needs ") else { return mistake };
+        let Some((name, _)) = rest.split_once(", which neither").filter(|_| mistake.text.ends_with(OTHER)) else {
+            return mistake;
+        };
+        let makes = |text: &str| {
+            let after = |rest: &str, next: char| {
+                rest.trim_start().strip_prefix(name).is_some_and(|r| r.trim_start().starts_with(next))
+            };
+            text.split("function ").skip(1).any(|rest| after(rest, '('))
+                || text.lines().any(|line| after(line, '=') && line.contains("function"))
+        };
+        let scripts = self.table.all_entries().into_iter().filter(|e| self.kind(*e) == EntryKind::Script);
+        let mut by = scripts.filter(|e| self.table.value(*e, "AssemblerScript").is_some_and(|text| makes(&text)));
+        if let Some(entry) = by.next() {
+            let first = format!(". Turn on \"{}\" first, which makes it", self.table.description(entry));
+            mistake.text = mistake.text.replace(OTHER, &first);
+        }
+        mistake
+    }
+
     /// Carries a script out, or starts the Lua or the search that it needs first. None while that runs.
     pub(crate) fn go_on_with(&mut self, attempt: &mut Attempt, check: bool) -> Result<Option<Outcome>, Mistake> {
-        if !self.fill_in(attempt, check)? {
+        if !self.fill_in(attempt, check).map_err(|e| self.say_which(e))? {
             return Ok(None);
         }
         let Some(script) = &attempt.script else { return Ok(None) };

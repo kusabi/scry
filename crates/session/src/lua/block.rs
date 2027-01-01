@@ -9,7 +9,7 @@
 use crate::lua::code::Assembled;
 use crate::lua::consent::{Asked, Leave, Part, PartKind, code_of, part_of, reach, writers};
 use crate::lua::records::{Record, changes_in, surely_changes};
-use crate::lua::table_script::{State, World, lacks, plain};
+use crate::lua::table_script::{State, World, lacks, neither, plain};
 use crate::lua::timers::{self, run_timer};
 use crate::lua::turns::{Changes, Desk, FromLua, Task, ToLua};
 use crate::lua::write::{Halt, Journal, Pretend, WRITERS};
@@ -252,8 +252,11 @@ fn run_all(state: &State, job: &Job) -> Result<Ran, Mistake> {
     let now = all.len();
     all.extend(job.later.iter().flat_map(|b| words(&b.code)));
     let own: HashSet<&str> = all.iter().filter(|w| w.is_new).map(|w| w.name).collect();
+    // What is about to run. A function may never be called: then what it names does not matter, and else the call
+    // says what is missing, and all is put back. `[DISABLE]` is looked at as a whole: it has to work.
+    let is_certain = |(i, word): &(usize, &Word)| *i >= now || !word.in_function;
     // First what is certain, so that nothing runs in vain.
-    for word in &all {
+    for (_, word) in all.iter().enumerate().filter(is_certain) {
         if !own.contains(word.name) && is_missing(state, word.name) {
             return Err(Mistake { line: Some(word.line), text: lacks(word.name) });
         }
@@ -286,16 +289,12 @@ fn run_all(state: &State, job: &Job) -> Result<Ran, Mistake> {
     let run = |b| run_one(state, b, job);
     let texts = job.blocks.iter().map(run).collect::<Result<_, _>>()?;
     // By now the names exist that the blocks above gave. Those have done their work, except in a check.
-    let rest = if job.work.is_check { &all[..] } else { &all[now..] };
+    let from = if job.work.is_check { 0 } else { now };
     let nil = |name: &str| matches!(state.lua.globals().raw_get::<Value>(name), Ok(Value::Nil));
-    for word in rest.iter().filter(|w| w.is_called && !own.contains(w.name)) {
+    let rest = all.iter().enumerate().skip(from).filter(is_certain);
+    for (_, word) in rest.filter(|(_, w)| w.is_called && !own.contains(w.name)) {
         if nil(word.name) {
-            let text = format!(
-                "it needs {}, which neither this script, its table nor Scry has. If another script has it, turn \
-                 that one on first",
-                word.name
-            );
-            return Err(Mistake { line: Some(word.line), text });
+            return Err(Mistake { line: Some(word.line), text: neither(word.name) });
         }
     }
     Ok(Ran::Done(texts, leave))
@@ -400,6 +399,8 @@ pub(crate) struct Word<'a> {
     pub is_new: bool,
     /// It belongs to what is before the dot.
     pub is_part: bool,
+    /// It is in the body of a function, which runs only when that is called.
+    pub in_function: bool,
 }
 
 /// All of those outside comments and texts.
@@ -419,6 +420,8 @@ pub(crate) fn parts(code: &str) -> Vec<Word<'_>> {
     // What came before: the last sign or word, and whether names are being made (`local a, b`, `function f(a, b)`).
     let mut before = "";
     let mut makes = false;
+    // What is open here and closed by `end` or `until`, and whether it is a function.
+    let mut open: Vec<bool> = Vec::new();
     // How long a `[[` or `[==[` here goes on.
     let long = |at: usize| {
         let level = bytes.get(at + 1..)?.iter().take_while(|b| **b == b'=').count();
@@ -448,6 +451,12 @@ pub(crate) fn parts(code: &str) -> Vec<Word<'_>> {
                 end += 1;
             }
             let name = &code[at..end];
+            match name {
+                "function" => open.push(true),
+                "if" | "do" | "repeat" => open.push(false),
+                "end" | "until" => _ = open.pop(),
+                _ => {}
+            }
             if OWN.contains(&format!(" {name} ")) {
                 makes = matches!(name, "local" | "function" | "for");
             } else if !c.is_ascii_digit() {
@@ -463,6 +472,7 @@ pub(crate) fn parts(code: &str) -> Vec<Word<'_>> {
                         is_called: rest.starts_with(['(', '"', '\'', '{']) || rest.starts_with("[["),
                         is_new: makes || is_set,
                         is_part,
+                        in_function: open.contains(&true),
                     });
                 }
             }
@@ -505,6 +515,13 @@ mod tests {
         assert_eq!(of(|w| w.is_called), [("sleep", 1), ("print", 4), ("f", 5), ("cb", 5)]);
         assert!(all.iter().any(|w| w.name == "queue"));
         assert!(all.iter().all(|w| !["beep", "pause", "split", "focus"].contains(&w.name)));
+        let code = "a() function f() b() if c then d() end for i in e() do end repeat until g() end h()\n\
+                    q(function() j() end) k() while l do function m.n() end end o()";
+        let inside: Vec<_> = words(code).iter().filter(|w| w.in_function).map(|w| w.name).collect();
+        for name in ["b", "c", "d", "e", "g", "j"] {
+            assert!(inside.contains(&name), "{name}");
+        }
+        assert!(["a", "h", "q", "k", "l", "o"].iter().all(|name| !inside.contains(name)), "{inside:?}");
         // Never past the end, whatever stands there.
         for text in ["--", "'", "'\\", "[", "[=", "[[", "a.", "é..é", "local"] {
             words(text);

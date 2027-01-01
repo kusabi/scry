@@ -6,7 +6,7 @@
 //! Nothing in the game is changed until the whole script has been understood. Differences to
 //! The original: labels need no `label()`, and `[DISABLE]` still knows the names of `[ENABLE]`.
 
-use crate::address::Context;
+use crate::address::{Context, module_named};
 use crate::asm::{assemble, literal, split_operands};
 use crate::process::{Module, Process};
 use crate::scan::Progress;
@@ -847,7 +847,7 @@ fn run_lines(
                     2 => None,
                     3 => {
                         let wanted = args[1].trim_matches('"');
-                        let module = env.modules.iter().find(|m| m.name.eq_ignore_ascii_case(wanted));
+                        let module = module_named(env.modules, &env.process.name, wanted);
                         let module = module.ok_or_else(|| fail(format!("the game has no module {wanted}")))?;
                         Some(vec![(module.base, module.base + module.size)])
                     }

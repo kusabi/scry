@@ -215,7 +215,7 @@ for name in string.gmatch(native.not_yet, "%S+") do
     _G[name] = missing[name]
   end
 end
-for _, name in ipairs { "io", "os", "debug", "package" } do
+for _, name in ipairs { "io", "os", "debug" } do
   missing[name] = setmetatable_({}, {
     __index = function(_, part) native.deny(name .. "." .. tostring(part)) end,
   })

@@ -232,7 +232,7 @@ pub fn parse_pattern(text: &str) -> Result<Vec<(u8, u8)>, String> {
     for word in text.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
         if word.len() == 1 {
             out.push(match word {
-                "?" | "*" => (0, 0),
+                "?" | "*" | "x" | "X" => (0, 0),
                 _ => (u8::from_str_radix(word, 16).map_err(|_| format!("'{word}' is not a byte"))?, 0xff),
             });
             continue;
@@ -244,7 +244,8 @@ pub fn parse_pattern(text: &str) -> Result<Vec<(u8, u8)>, String> {
             let mut byte = (0u8, 0u8);
             for c in pair {
                 let (digit, known) = match *c as char {
-                    '?' | '*' => (0, 0),
+                    // Tables write a byte that may be anything in each of these ways.
+                    '?' | '*' | 'x' | 'X' => (0, 0),
                     c => (c.to_digit(16).ok_or_else(|| format!("'{word}' is not a byte"))? as u8, 0xf),
                 };
                 byte = (byte.0 << 4 | digit, byte.1 << 4 | known);

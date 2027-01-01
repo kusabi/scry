@@ -5,6 +5,9 @@ use std::io::{Error, Result};
 use std::mem::{size_of, zeroed};
 use std::sync::{PoisonError, RwLock};
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW,
+};
 use windows_sys::Win32::System::Diagnostics::Debug::{FlushInstructionCache, ReadProcessMemory, WriteProcessMemory};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::Memory::*;
@@ -104,6 +107,31 @@ pub struct Process {
     pub is_64: bool,
     /// Breakpoints in the code.
     planted: RwLock<BTreeMap<u64, Plant>>,
+}
+
+/// The version that a program or library file names: four numbers of 16 bits, the first one highest.
+pub fn file_version(path: &str) -> Option<u64> {
+    let path: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: the path ends in a zero, the buffer is as large as asked for, and what is found lies inside it.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(path.as_ptr(), std::ptr::null_mut());
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        if GetFileVersionInfoW(path.as_ptr(), 0, size, data.as_mut_ptr().cast()) == 0 {
+            return None;
+        }
+        let root = [u16::from(b'\\'), 0];
+        let (mut found, mut length) = (std::ptr::null_mut(), 0u32);
+        if VerQueryValueW(data.as_ptr().cast(), root.as_ptr(), &mut found, &mut length) == 0
+            || (length as usize) < size_of::<VS_FIXEDFILEINFO>()
+        {
+            return None;
+        }
+        let info = std::ptr::read_unaligned(found.cast::<VS_FIXEDFILEINFO>());
+        Some(u64::from(info.dwFileVersionMS) << 32 | u64::from(info.dwFileVersionLS))
+    }
 }
 
 struct Snapshot(HANDLE);
