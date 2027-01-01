@@ -3,7 +3,10 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  font: 12.5px / 19px var(--mono);
+  /* 10pt: each letter is 8 whole pixels wide. */
+  font:
+    10pt / var(--high) "Courier New",
+    var(--mono);
 }
 .editor > * {
   position: relative;
@@ -18,7 +21,7 @@
 .editor .numbers span,
 .editor .colors > div {
   position: absolute;
-  height: 19px;
+  height: var(--high);
   white-space: pre;
 }
 .editor .numbers span {
@@ -34,15 +37,24 @@
   tab-size: 4;
   pointer-events: none;
 }
-.editor .colors .mnemonic {
-  font-weight: 700;
-}
 .editor .colors .command,
-.editor .colors .section {
-  color: var(--accent);
+.editor .colors .section,
+.editor .lua .mnemonic {
+  color: var(--script-word);
+}
+.editor .colors .register,
+.editor .colors .call {
+  color: var(--script-name);
+}
+.editor .colors .number {
+  color: var(--script-number);
+}
+.editor .colors .address {
+  color: var(--script-text);
 }
 .editor .colors .comment {
-  color: var(--comment);
+  color: var(--script-comment);
+  font-style: italic;
 }
 .editor .mistake {
   color: var(--bad);

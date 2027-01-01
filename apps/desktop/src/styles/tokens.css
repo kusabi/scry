@@ -26,6 +26,12 @@
   --number: light-dark(#075c56, #6fd3c8);
   --address: light-dark(#784800, #f0b866);
   --comment: light-dark(#2b5f17, #93cf76);
+  /* The same in a script. Stronger, as its letters are thin. */
+  --script-word: light-dark(#5a28e0, #b79fff);
+  --script-name: light-dark(#005fd1, #63b3ff);
+  --script-number: light-dark(#007d63, #3fdcb9);
+  --script-text: light-dark(#bf4600, #ffb454);
+  --script-comment: light-dark(#5c596b, #aaa7b8);
   --shadow: 0 1px 2px light-dark(rgb(40 30 90 / 14%), rgb(0 0 0 / 45%));
   --mono: "Cascadia Mono", Consolas, monospace;
   --round: 7px;

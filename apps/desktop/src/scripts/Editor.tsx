@@ -3,13 +3,14 @@ import {
   type MouseEvent,
   type Ref,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { luaLines, partsOf } from "./words";
+import { colour } from "./words";
 
 /** Height of a line in pixels. The style sheet gets it from here. */
-const LINE = 19;
+const LINE = 17;
 /** From the top of the box to the first line. */
 const TOP = 6;
 /** Lines ready above and below those in sight. */
@@ -51,8 +52,8 @@ export function Editor(props: {
   const { text, lua, plain, mistake, onChange } = props;
   const box = useRef<HTMLTextAreaElement>(null);
   const [sight, setSight] = useState({ top: 0, left: 0, height: 2000 });
-  const lines = text.split("\n");
-  const isLua = luaLines(lines, lua);
+  const lines = useMemo(() => text.split("\n"), [text]);
+  const coloured = useMemo(() => (plain ? [] : colour(lines, lua)), [lines, lua, plain]);
   const digits = String(lines.length).length;
   const from = Math.max(0, Math.floor(sight.top / LINE) - SPARE);
   const to = Math.min(lines.length, Math.ceil((sight.top + sight.height) / LINE) + SPARE);
@@ -115,7 +116,7 @@ export function Editor(props: {
       if (!area) return;
       const [start, end] = chosenLines(area);
       const line = area.value.slice(0, start).split("\n").length - 1;
-      const mark = isLua[line] ? "--" : "//";
+      const mark = coloured[line]?.lua ? "--" : "//";
       const all = area.value.slice(start, end).split("\n");
       const marked = all.every((l) => !l.trim() || l.trim().startsWith(mark));
       change((l) => {
@@ -170,7 +171,10 @@ export function Editor(props: {
     else type(selectionStart, selectionEnd, "  ");
   };
   return (
-    <div className="editor" style={{ "--digits": `${digits}ch` } as React.CSSProperties}>
+    <div
+      className="editor"
+      style={{ "--digits": `${digits}ch`, "--high": `${LINE}px` } as React.CSSProperties}
+    >
       <div className="numbers" aria-hidden="true">
         <div style={{ translate: `0 ${TOP - sight.top}px` }}>
           {lines.slice(from, to).map((_, i) => (
@@ -193,12 +197,12 @@ export function Editor(props: {
           {lines.slice(from, to).map((line, i) => (
             <div
               key={from + i}
-              className={from + i + 1 === mistake ? "mistake" : undefined}
+              className={`${coloured[from + i]?.lua ? "lua" : ""} ${from + i + 1 === mistake ? "mistake" : ""}`}
               style={{ top: (from + i) * LINE }}
             >
               {plain
                 ? line
-                : partsOf(line, isLua[from + i] ?? false).map(([part, kind], n) => (
+                : coloured[from + i]?.parts.map(([part, kind], n) => (
                     <span key={n} className={kind || undefined}>
                       {part}
                     </span>

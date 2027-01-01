@@ -81,46 +81,112 @@ const REGISTER =
 
 export type Part = [text: string, kind: string];
 
-/** One line in parts, each with what it is, for its colour. */
-export function partsOf(line: string, lua: boolean): Part[] {
-  const comment = lua ? "--.*$" : "//.*$|\\{[^$}]*\\}";
-  const shape = new RegExp(
-    `(${comment})|("[^"]*"|'[^']*')|(\\[(?:ENABLE|DISABLE)\\]|\\{\\$\\w+\\})|([A-Za-z_][\\w.]*)|([#$]?\\b[0-9A-Fa-f]+\\b)`,
+export interface Coloured {
+  lua: boolean;
+  /** The line in parts, each with what it is, for its colour. */
+  parts: Part[];
+}
+
+/** A comment or text that goes on below the line. */
+interface Open {
+  close: string;
+  kind: string;
+}
+
+const shapeOf = (comment: string, quoted: string, number: string) =>
+  new RegExp(
+    `(?<note>${comment})|(?<quoted>${quoted})|(?<section>\\[(?:ENABLE|DISABLE)\\]|\\{\\$\\w+\\})|(?<word>[A-Za-z_][\\w.]*)|${number}`,
     "gi",
   );
+// What has no end on its line is taken to the end of it.
+const ASM = shapeOf(
+  String.raw`//.*$|/(?=\*).*?(?:\*/|$)|\{(?!\$)[^}]*(?:\}|$)`,
+  `"[^"]*(?:"|$)|'[^']*(?:'|$)`,
+  String.raw`\b0x[\da-f]+\b|[#$]?\b[\da-f]+\b`,
+);
+const LUA_SHAPE = shapeOf(
+  String.raw`--\[(?<n>=*)\[.*?(?:\]\k<n>\]|$)|--.*$`,
+  String.raw`"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|\[(?<t>=*)\[.*?(?:\]\k<t>\]|$)`,
+  String.raw`\b0x[\da-f]+\b|\b\d+(?:\.\d+)?\b`,
+);
+
+/** What ends this comment or text, if it can have several lines. */
+function closeOf(text: string): string | null {
+  if (text.startsWith("{")) return "}";
+  if (text.startsWith("/*")) return "*/";
+  const long = /^(?:--)?\[(=*)\[/.exec(text);
+  return long ? `]${long[1]}]` : null;
+}
+
+/** `name(`, also of a library such as `string.format(`, but not that of an object. */
+const isCall = (word: string, next: string | undefined) =>
+  next === "(" && /^((string|table|math|os|io|debug|coroutine|utf8|bit32)\.)?\w+$/.test(word);
+
+function partsOf(line: string, lua: boolean, above: Open | null): [Part[], Open | null] {
   const parts: Part[] = [];
   let at = 0;
+  if (above) {
+    const end = line.indexOf(above.close);
+    if (end < 0) return [[[line, above.kind]], above];
+    at = end + above.close.length;
+    parts.push([line.slice(0, at), above.kind]);
+  }
+  let open: Open | null = null;
   /** The first word of a line of code is what it does. */
   let first = !lua;
+  const shape = lua ? LUA_SHAPE : ASM;
+  shape.lastIndex = at;
   for (const found of line.matchAll(shape)) {
     if (found.index > at) parts.push([line.slice(at, found.index), ""]);
-    const [text, note, quoted, section, word] = found;
+    const text = found[0];
+    const { note, quoted, section, word } = found.groups ?? {};
     at = found.index + text.length;
     let kind = "number";
     if (note) kind = "comment";
     else if (quoted) kind = "address";
     else if (section) kind = "section";
     else if (word) {
-      if (lua) kind = LUA_WORDS.has(word) ? "mnemonic" : "";
+      if (lua) kind = LUA_WORDS.has(word) ? "mnemonic" : isCall(word, line[at]) ? "call" : "";
       else if (REGISTER.test(word)) kind = "register";
       else if (WORDS.has(word.toLowerCase())) kind = "command";
       else if (/^[0-9a-f]+$/i.test(word) && !first) kind = "number";
       else kind = first && line[at] !== ":" ? "mnemonic" : "";
     }
-    first = false;
+    if (!note) first = false;
+    const close = note || quoted ? closeOf(text) : null;
+    if (close && !text.includes(close)) open = { close, kind };
     parts.push([text, kind]);
   }
   if (at < line.length) parts.push([line.slice(at), ""]);
-  return parts;
+  return [parts, open];
 }
 
-/** Which lines are Lua. All of them in the script of the table, else those between `{$lua}` and `{$asm}`. */
-export function luaLines(lines: string[], all: boolean): boolean[] {
+/**
+ * The lines with their colours. All are Lua in the script of the table. Else this follows `plain_lines` of the
+ * engine in what is a comment and what is Lua.
+ */
+export function colour(lines: string[], all: boolean): Coloured[] {
   let lua = all;
+  /** Whether the part above both sections ended in Lua: each section starts like that. */
+  let headIsLua: boolean | null = null;
+  let open: Open | null = null;
   return lines.map((line) => {
-    const mark = line.trim().toLowerCase();
-    if (!all && mark.startsWith("{$lua}")) lua = true;
-    if (!all && mark.startsWith("{$asm}")) lua = false;
-    return lua && !mark.startsWith("{$");
+    let parts: Part[];
+    const above = open;
+    [parts, open] = partsOf(line, lua, above);
+    if (all) return { lua, parts };
+    const code = lua
+      ? line
+      : parts.map(([text, kind]) => (kind === "comment" ? "" : text)).join("");
+    const mark = code.trim().toLowerCase();
+    const isSection = mark === "[enable]" || mark === "[disable]";
+    if (!isSection && mark !== "{$lua}" && mark !== "{$asm}") return { lua, parts };
+    // In Lua a mark counts even within a comment or text.
+    if (lua) [parts, open] = partsOf(line, false, null);
+    if (isSection) {
+      headIsLua ??= lua;
+      lua = headIsLua;
+    } else lua = mark === "{$lua}";
+    return { lua: false, parts };
   });
 }
