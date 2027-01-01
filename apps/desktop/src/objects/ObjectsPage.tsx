@@ -79,7 +79,7 @@ export function ObjectsPage({ attached, act }: { attached: boolean; act: Act }) 
     }));
   };
   useGoals((goal) => {
-    if (goal.page !== "objects") return;
+    if (goal.page !== "data") return;
     setView("object");
     visit({ way: goal.way, type: goal.type ?? null });
   });
@@ -235,7 +235,7 @@ export function ObjectsPage({ attached, act }: { attached: boolean; act: Act }) 
       },
       { name: "Remove field", disabled: line?.field == null, run: remove },
     ],
-    "objects",
+    "data",
   );
 
   const title = global?.name ?? typeRow?.name ?? "Object";
@@ -296,7 +296,7 @@ export function ObjectsPage({ attached, act }: { attached: boolean; act: Act }) 
   return (
     <Panes
       name="objects"
-      page="objects"
+      page="data"
       labels={["globals and types", "the details"]}
       left={
         <KnownList

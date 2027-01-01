@@ -12,12 +12,12 @@ import { loadSettings, NONE, settings } from "./settings";
 export type Page =
   | "table"
   | "code"
-  | "breakpoints"
+  | "data"
+  | "functions"
   | "scripts"
   | "pointers"
-  | "functions"
+  | "breakpoints"
   | "trace"
-  | "objects"
   | "metadata";
 
 export interface Command {

@@ -30,31 +30,31 @@ const PAGES: { page: Page; name: string; keys: string; icon: string }[] = [
   { page: "table", name: "table", keys: "Ctrl+1", icon: "M2 3h12v10H2zM2 6.5h12M6 6.5V13" },
   { page: "code", name: "code", keys: "Ctrl+2", icon: "M5.5 4 2 8l3.5 4m5-8L14 8l-3.5 4" },
   {
-    page: "breakpoints",
-    name: "breakpoints",
+    page: "data",
+    name: "data",
     keys: "Ctrl+3",
-    icon: "M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0M8 6.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3",
-  },
-  { page: "scripts", name: "scripts", keys: "Ctrl+4", icon: "M4 2h6l3 3v9H4zM6.5 8h4m-4 3h4" },
-  {
-    page: "pointers",
-    name: "pointers",
-    keys: "Ctrl+5",
-    icon: "M2 4h5v3H2zm7 5h5v3H9zM4.5 7v3.5H9",
+    icon: "M8 2l5.5 3v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6",
   },
   {
     page: "functions",
     name: "functions",
-    keys: "Ctrl+6",
+    keys: "Ctrl+4",
     icon: "M8 2v3M4 11V8h8v3M6 2h4v3H6zM2 11h4v3H2zm8 0h4v3h-4z",
   },
-  { page: "trace", name: "trace", keys: "Ctrl+7", icon: "M3 3h6M5 6.5h7M5 10h5M3 13h8" },
+  { page: "scripts", name: "scripts", keys: "Ctrl+5", icon: "M4 2h6l3 3v9H4zM6.5 8h4m-4 3h4" },
   {
-    page: "objects",
-    name: "objects",
-    keys: "Ctrl+8",
-    icon: "M8 2l5.5 3v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6",
+    page: "pointers",
+    name: "pointers",
+    keys: "Ctrl+6",
+    icon: "M2 4h5v3H2zm7 5h5v3H9zM4.5 7v3.5H9",
   },
+  {
+    page: "breakpoints",
+    name: "breakpoints",
+    keys: "Ctrl+7",
+    icon: "M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0M8 6.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3",
+  },
+  { page: "trace", name: "trace", keys: "Ctrl+8", icon: "M3 3h6M5 6.5h7M5 10h5M3 13h8" },
   {
     page: "metadata",
     name: "metadata",
@@ -196,6 +196,18 @@ export function MainWindow() {
               shown={page === "code"}
             />
           </PageOf>
+          <PageOf page="data" shown={page}>
+            <ObjectsPage attached={attached} act={act} />
+          </PageOf>
+          <PageOf page="functions" shown={page}>
+            <FunctionsPage attached={attached} act={act} />
+          </PageOf>
+          <PageOf page="scripts" shown={page}>
+            <ScriptsPage status={status} act={act} />
+          </PageOf>
+          <PageOf page="pointers" shown={page}>
+            <PointersPage attached={attached} act={act} />
+          </PageOf>
           <PageOf page="breakpoints" shown={page}>
             <BreakpointsPage
               status={status}
@@ -204,20 +216,8 @@ export function MainWindow() {
               onShowMemory={showMemory}
             />
           </PageOf>
-          <PageOf page="scripts" shown={page}>
-            <ScriptsPage status={status} act={act} />
-          </PageOf>
-          <PageOf page="pointers" shown={page}>
-            <PointersPage attached={attached} act={act} />
-          </PageOf>
-          <PageOf page="functions" shown={page}>
-            <FunctionsPage attached={attached} act={act} />
-          </PageOf>
           <PageOf page="trace" shown={page}>
             <TracePage attached={attached} act={act} />
-          </PageOf>
-          <PageOf page="objects" shown={page}>
-            <ObjectsPage attached={attached} act={act} />
           </PageOf>
           <PageOf page="metadata" shown={page}>
             <MetadataPage key={status.process?.pid} status={status} act={act} />

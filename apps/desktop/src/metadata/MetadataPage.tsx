@@ -75,7 +75,7 @@ export function MetadataPage({ status, act }: { status: Status; act: Act }) {
 
   const copy = (what: string) => act(navigator.clipboard.writeText(what));
   const addType = () => cls && act(ask({ type: "class", do: "addType", class: cls }));
-  const showType = () => type && goTo({ page: "objects", way: type.way ?? "", type: type.name });
+  const showType = () => type && goTo({ page: "data", way: type.way ?? "", type: type.name });
   const address = field?.address ?? method?.address;
   const addField = () =>
     cls && field && act(ask({ type: "class", do: "addEntry", class: cls, field: field.name }));

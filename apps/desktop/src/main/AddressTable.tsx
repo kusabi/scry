@@ -365,19 +365,18 @@ export function AddressTable(props: {
       {
         name: "Open object at entry",
         disabled: !only?.address,
-        run: () => only && goTo({ page: "objects", way: wayOf(only, only.offsets.length) }),
+        run: () => only && goTo({ page: "data", way: wayOf(only, only.offsets.length) }),
       },
       {
         name: "Open object that value points to",
         disabled: !only?.address || !["int", "long"].includes(only.kind as string),
-        run: () => only && goTo({ page: "objects", way: `[${wayOf(only, only.offsets.length)}]` }),
+        run: () => only && goTo({ page: "data", way: `[${wayOf(only, only.offsets.length)}]` }),
       },
       {
         // The one at the last pointer of its path.
         name: "Open object that holds entry",
         disabled: !only?.offsets.length,
-        run: () =>
-          only && goTo({ page: "objects", way: `[${wayOf(only, only.offsets.length - 1)}]` }),
+        run: () => only && goTo({ page: "data", way: `[${wayOf(only, only.offsets.length - 1)}]` }),
       },
       {
         name: "Edit script",

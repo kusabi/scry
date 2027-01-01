@@ -12,7 +12,7 @@ export type Goal =
    * The object at an address or at the end of a pointer path, perhaps seen as a type of the table.
    * Without a way, only the type.
    */
-  | { page: "objects"; way: string; type?: string }
+  | { page: "data"; way: string; type?: string }
   /** A script of the table. Without `id`, the one that is being written for a line of code. */
   | { page: "scripts"; id: number | null }
   | { page: "pointers"; name: string; entry: number | null; address: string; kind: ValueType }

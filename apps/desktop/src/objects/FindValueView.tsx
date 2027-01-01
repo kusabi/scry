@@ -96,7 +96,7 @@ export function FindValueView(props: {
         run: () => path && act(navigator.clipboard.writeText(path.way)),
       },
     ],
-    "objects",
+    "data",
   );
 
   return (

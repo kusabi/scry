@@ -1,4 +1,4 @@
-/** The right of the page Objects: what is chosen, and changing it. */
+/** The right of the page Data: what is chosen, and changing it. */
 
 import { type RefObject, useState } from "react";
 import { type Act, ask } from "../engine";

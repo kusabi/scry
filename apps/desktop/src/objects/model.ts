@@ -1,4 +1,4 @@
-/** What the parts of the page Objects share. */
+/** What the parts of the page Data share. */
 
 import type { Request } from "../protocol";
 import type { GlobalRow, KnownView, ObjectLine } from "../protocolTools";

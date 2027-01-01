@@ -10,12 +10,12 @@ A modern memory scanner and debugger. Scan and edit memory, run the scripts of t
 | --- | --- |
 | Scan | Numbers, text and bytes with wildcards; unknown values, and what changed, rose or fell since the last, the first or a saved scan |
 | Table | Values to change and freeze, groups, pointers, undo. Opens and saves `.CT` files without losing anything in them |
-| Scripts | Runs and edits the Auto Assembler scripts of tables, with Lua. Before Lua changes something it shows all the code and asks. Writes the script that leads a line of code to code of yours |
 | Code | Disassembly with the names of functions, typing instructions over others, and finding code by what it uses, calls or says |
-| Breakpoints | Find what writes to or accesses an address. Stop, with conditions; step; change registers |
-| Pointers | Find the pointers that lead to a value in every run |
-| Objects | Map out the objects of a program: globals, types and their fields, live values, objects side by side, and the pointer paths from an object to a value |
+| Data | Map out the objects of a program: globals, types and their fields, live values, objects side by side, and the pointer paths from an object to a value |
 | Functions | Names and notes for functions, what calls them and what they call |
+| Scripts | Runs and edits the Auto Assembler scripts of tables, with Lua. Before Lua changes something it shows all the code and asks. Writes the script that leads a line of code to code of yours |
+| Pointers | Find the pointers that lead to a value in every run |
+| Breakpoints | Find what writes to or accesses an address. Stop, with conditions; step; change registers |
 | Trace | Record what a thread does, line by line, with what it read and wrote |
 | Metadata | The classes that a .NET program, or a Unity game made with Mono, was built with: search classes, fields, methods and texts in code; addresses and live values of static fields; what uses what |
 | Game speed | Make the clock of a program faster or slower, from 0.01 to 100 times |

@@ -1,4 +1,4 @@
-/** The left of the page Objects: globals, types and suggested globals. */
+/** The left of the page Data: globals, types and suggested globals. */
 
 import { type ReactNode, useEffect, useState } from "react";
 import { useCommands } from "../commands";
@@ -149,7 +149,7 @@ export function KnownList(props: {
         run: () => suggestion && onNewGlobal(pointerOf(suggestion)),
       },
     ],
-    "objects",
+    "data",
   );
 
   const line = (row: Row): ReactNode => {
@@ -199,7 +199,7 @@ export function KnownList(props: {
 
   return (
     <>
-      <Head title="Objects" />
+      <Head title="Data" />
       <div className="bar">
         <input
           aria-label="Find a global or type"
