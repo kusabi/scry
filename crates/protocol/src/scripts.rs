@@ -25,11 +25,11 @@ pub enum ScriptDo {
         of: TextOf,
         to: String,
     },
-    /// Looks for mistakes without changing the program, see `Request::ScriptCheck`. `id` is the
-    /// script that the text is for, if it is in the table.
+    /// Looks for mistakes without changing the program, see `Request::ScriptCheck`. `of` is what the text is
+    /// for: Lua of the table is only read, and a script also tried. None: a script that is not in the table.
     Check {
         text: String,
-        id: Option<u64>,
+        of: Option<TextOf>,
     },
     CancelCheck,
     /// Gives up turning a script on or off, while it searches or waits.

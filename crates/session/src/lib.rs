@@ -232,6 +232,8 @@ pub enum Action {
         text: String,
         entry: Option<NodeId>,
     },
+    /// The same for the table's own Lua, which is only read: it has no way to run without doing something.
+    CheckLua(String),
     CancelCheck,
     /// Runs Lua in `Session::console`, without a question about writing to the game.
     RunConsole(String),
@@ -438,6 +440,18 @@ pub struct EntryChange {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Comment {
     pub comment: String,
+    pub header: String,
+}
+
+/// A function with a name, see `Session::named_functions`.
+#[derive(Clone, Debug)]
+pub struct NamedFunction {
+    /// The comment in the table. None when only its script names it.
+    pub node: Option<NodeId>,
+    /// As the table keeps it.
+    pub place: String,
+    /// None while the program does not have it.
+    pub address: Option<u64>,
     pub header: String,
 }
 
@@ -865,6 +879,7 @@ impl Session {
             Action::AnswerLua { id, yes } => self.answer(id, yes)?,
             Action::AnswerBox { id, button, text } => self.answer_box(id, button, text),
             Action::CheckScript { text, entry } => self.check_script(text, entry),
+            Action::CheckLua(text) => self.check_lua(text),
             Action::CancelCheck => self.check = None,
             action @ (Action::RunConsole(_) | Action::CancelConsole | Action::ClearConsole) => {
                 return self.console_action(action);
@@ -895,6 +910,7 @@ impl Session {
                 self.refresh_symbols();
                 let same = |c: &scry_table::Comment| self.eval_ready(&c.address, 0) == Ok(address);
                 let existing = self.table.comments().into_iter().find(same).map(|c| c.node);
+                let existing = existing.or_else(|| self.comment_from_before(address));
                 self.forget_remark(address);
                 let at = describe(address, &self.modules);
                 self.table.edit(|e| e.set_comment(existing, &at, &comment, &header));

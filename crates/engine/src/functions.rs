@@ -31,20 +31,18 @@ fn has_word(text: &str, word: &str) -> bool {
 fn functions(session: &mut Session) -> Vec<FunctionRow> {
     let types: Vec<String> = known(session).types.into_iter().map(|t| t.name).collect();
     let mut rows = Vec::new();
-    for comment in session.table.comments() {
-        if comment.header.trim().is_empty() {
-            continue;
-        }
-        let (signature, note) = comment.header.split_once('\n').unwrap_or((&comment.header, ""));
+    for function in session.named_functions() {
+        let (signature, note) = function.header.split_once('\n').unwrap_or((&function.header, ""));
         let signature = signature.trim_end();
         rows.push(FunctionRow {
-            id: u64::from(comment.node.number()),
+            // Of one that only the script names: above all those of the table, and still exact in JavaScript.
+            id: function.node.map_or(1 << 52 | function.address.unwrap_or(0), |node| node.number().into()),
             name: name_of(signature).into(),
             types: types.iter().filter(|t| has_word(signature, t)).cloned().collect(),
             signature: signature.into(),
             note: note.trim_end().into(),
-            place: comment.address.replace('"', ""),
-            address: session.eval(&comment.address).ok().map(Address),
+            place: function.place.replace('"', ""),
+            address: function.address.map(Address),
         });
     }
     rows.sort_by_cached_key(|f| f.name.to_lowercase());

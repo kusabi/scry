@@ -84,8 +84,7 @@ export function ScriptsPage({ status, act }: { status: Status; act: Act }) {
   const checked = check.data?.text === text ? check.data : null;
   const startCheck = () => {
     if (key === "comments") return;
-    const id = typeof key === "number" ? key : null;
-    act(ask({ type: "script", do: "check", text, id }));
+    act(ask({ type: "script", do: "check", text, of: textOf(key) }));
   };
   const { data: study } = useAnswer("study", { type: "study" });
   const [studied, setStudied] = useState(false);

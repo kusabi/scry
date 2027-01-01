@@ -14,7 +14,7 @@ use crate::lua::timers::{self, TABLE_LIMIT, TABLE_MAIN, run_timer};
 use crate::lua::turns::{Changes, Desk, FromLua, Task, ToLua};
 use crate::lua::write::{Halt, Journal, Pretend, WRITERS};
 use crate::{Running, Session};
-use mlua::{Function, Value};
+use mlua::{Function, Lua, Value};
 use scry_core::scan::Progress;
 use scry_core::script::{Block, Mistake, Section, read};
 use scry_table::NodeId;
@@ -351,6 +351,14 @@ fn compile(state: &State, block: &Block, owner: &str) -> Result<(Function, Strin
     let chunk = state.lua.load(code).set_name(format!("={name}")).set_mode(mlua::chunk::ChunkMode::Text);
     let function = chunk.into_function().map_err(|e| mistake(&e.to_string(), &name, block))?;
     Ok((function, name))
+}
+
+/// Looks for mistakes in how Lua is written. Nothing of it runs.
+pub(crate) fn read_through(code: &str) -> Result<(), Mistake> {
+    let lua = Lua::new_with(mlua::StdLib::NONE, Default::default()).map_err(|e| e.to_string())?;
+    let chunk = lua.load(code).set_name(format!("={TABLE_CHUNK}")).set_mode(mlua::chunk::ChunkMode::Text);
+    let block = Block { line: 1, code: String::new() };
+    chunk.into_function().map(|_| ()).map_err(|e| mistake(&e.to_string(), TABLE_CHUNK, &block))
 }
 
 fn run_one(state: &State, block: &Block, job: &Job) -> Result<String, Mistake> {

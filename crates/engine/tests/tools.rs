@@ -61,7 +61,7 @@ fn a_script_is_written_for_code_checked_and_turned_on_and_off() {
     let of = TextOf::Script { id };
     assert_eq!(reply!(Text, &engine, Request::Text { of }), written.text);
 
-    ask(&engine, Request::Script(ScriptDo::Check { text: written.text.clone(), id: Some(id) }));
+    ask(&engine, Request::Script(ScriptDo::Check { text: written.text.clone(), of: Some(TextOf::Script { id }) }));
     let check =
         until("checking", || reply!(ScriptCheck, &engine, Request::ScriptCheck).filter(|c| c.progress.is_none()));
     assert_eq!(check.problem, None);
@@ -77,7 +77,7 @@ fn a_script_is_written_for_code_checked_and_turned_on_and_off() {
     assert_eq!(bytes(&engine), before);
     testbed.is_well();
 
-    ask(&engine, Request::Script(ScriptDo::Check { text: "[ENABLE]\nfoo bar\n[DISABLE]\n".into(), id: None }));
+    ask(&engine, Request::Script(ScriptDo::Check { text: "[ENABLE]\nfoo bar\n[DISABLE]\n".into(), of: None }));
     let check =
         until("checking", || reply!(ScriptCheck, &engine, Request::ScriptCheck).filter(|c| c.progress.is_none()));
     assert!(check.problem.is_some());

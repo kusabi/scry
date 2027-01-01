@@ -107,6 +107,11 @@ pub trait Reader: Send + Sync {
     /// Changes when `compiled` would say something else.
     fn compiled_stamp(&self, memory: &dyn Memory) -> Vec<(u64, u64, u64)>;
 
+    /// What the runtime knows each method of a class by, with its number in the file. Empty until it needs them.
+    fn methods(&self, _memory: &dyn Memory, _handle: u64) -> Vec<(u32, u64)> {
+        Vec::new()
+    }
+
     fn static_data(&self, memory: &dyn Memory, handle: u64) -> Option<u64>;
 
     fn vtable(&self, memory: &dyn Memory, handle: u64) -> Option<u64>;
@@ -410,6 +415,12 @@ impl Metadata {
 
     pub fn compiled(&self, memory: &dyn Memory) -> CompiledCode {
         CompiledCode::new(self.reader.compiled(memory))
+    }
+
+    /// Where the runtime keeps each method of a class, by its number. Empty while it has not needed them.
+    pub fn method_places(&self, memory: &dyn Memory, class: usize) -> HashMap<u32, u64> {
+        let handle = self.reader.handle(memory, class);
+        handle.map(|handle| self.reader.methods(memory, handle).into_iter().collect()).unwrap_or_default()
     }
 
     pub fn compiled_stamp(&self, memory: &dyn Memory) -> Vec<(u64, u64, u64)> {

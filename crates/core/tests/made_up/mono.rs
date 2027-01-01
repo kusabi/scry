@@ -104,6 +104,7 @@ fn methods_of(class: &Class) -> &'static [(&'static str, &'static [u8])] {
     match (class.namespace, class.name.as_str()) {
         ("Game", "Unit") => &[("Wake", NONE), ("Walk", NONE), ("Rest", NONE), ("Sleep", NONE), ("Hurt", NONE)],
         ("Game", "Player") => &[("Update", NONE), ("Add", THREE)],
+        ("System", name) if name.starts_with("Part") => &[("Do", NONE)],
         _ => &[],
     }
 }
@@ -231,6 +232,7 @@ mod at {
     pub const FIELDS: usize = 19;
     pub const RUNTIME: usize = 23;
     pub const NEXT: usize = 29;
+    pub const METHODS: usize = 33;
     /// In a domain.
     pub const COMPILED: usize = 30;
     /// In a table of methods.
@@ -348,12 +350,10 @@ impl Game {
         self.set_number(numbers + 4, 3);
         self.set(numbers + 8, 0, table);
         let mut last = 0;
-        for (class, token, start) in
-            [(classes[1], 0x0600_0005, 0x7_0000), (classes[2], 0, 0x7_1000), (classes[2], 0x0600_0006, 0x7_2000)]
-        {
-            let (method, entry) = (self.structure(4), self.structure(8));
-            self.set_number(method + 4, token);
-            self.put(method + 8, &class.to_le_bytes()[..self.word]);
+        let (hurt, wrapper) = (self.method(classes[1], 0x0600_0005), self.method(classes[2], 0));
+        let update = self.word_at(self.word_at(classes[2] + (at::METHODS * self.word) as u64));
+        for (method, start) in [(hurt, 0x7_0000), (wrapper, 0x7_1000), (update, 0x7_2000)] {
+            let entry = self.structure(8);
             self.set(entry, 0, method);
             self.set(entry, 1, last);
             self.set(entry, 2, start);
@@ -404,6 +404,20 @@ impl Game {
         self.set(numbers + 8, 0, table);
 
         let made: Vec<u64> = classes.iter().map(|_| self.structure(64)).collect();
+        let mut token = 0x0600_0001;
+        for (class, at) in classes.iter().zip(&made) {
+            let count = methods_of(class).len();
+            // Mono has not needed those of `Unit` yet.
+            if count > 0 && class.name != "Unit" {
+                let list = self.structure(count + 1);
+                for i in 0..count {
+                    let method = self.method(*at, token + i as i32);
+                    self.set(list, i, method);
+                }
+                self.set(*at, at::METHODS, list);
+            }
+            token += count as i32;
+        }
         for (i, class) in classes.iter().enumerate().filter(|(_, c)| c.is_used) {
             let parent = match (class.parent & 3, class.parent >> 2) {
                 (_, 0) => 0,
@@ -425,6 +439,20 @@ impl Game {
             self.set(line, 0, made[i]);
         }
         (node, made)
+    }
+
+    fn method(&mut self, class: u64, token: i32) -> u64 {
+        let method = self.structure(4);
+        self.set_number(method + 4, token);
+        self.put(method + 8, &class.to_le_bytes()[..self.word]);
+        method
+    }
+
+    fn word_at(&self, at: u64) -> u64 {
+        let at = (at - self.base) as usize;
+        let mut word = [0; 8];
+        word[..self.word].copy_from_slice(&self.bytes[at..at + self.word]);
+        u64::from_le_bytes(word)
     }
 
     fn class(&mut self, class: u64, parent: u64, fields: &[Field], domain: u64) {

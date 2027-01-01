@@ -1,6 +1,6 @@
 //! Turning the table's scripts on and off.
 
-use crate::lua::block::{Blocks, Ended, Job, Work};
+use crate::lua::block::{Blocks, Ended, Job, Work, read_through};
 use crate::lua::boxes::Shown;
 use crate::lua::code::Assembled;
 use crate::lua::consent::{Leave, LuaRule, Question};
@@ -688,6 +688,12 @@ impl Session {
         self.check =
             Some(ScriptCheck { text, result: None, attempt: Some(attempt), on: 0, has_lua: false, writes_lua: false });
         self.go_on_checking();
+    }
+
+    pub(crate) fn check_lua(&mut self, text: String) {
+        let good = || "No mistakes in how it is written. It was not run.".to_string();
+        let result = Some(read_through(&text).map(|()| good()));
+        self.check = Some(ScriptCheck { text, result, attempt: None, on: 0, has_lua: true, writes_lua: false });
     }
 
     fn go_on_checking(&mut self) {

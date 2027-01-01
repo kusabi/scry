@@ -4,8 +4,10 @@
 //! Only `mono_compile_method` of a method that the game has not compiled yet needs more: the Intrusive Collector,
 //! which the user attaches after its warning.
 //!
-//! The handles that Lua gets are numbers of our own, which no address can be, and stand for a name. So nothing that a
-//! script says reaches Mono: a method to compile is asked for by the number it has in its file.
+//! The handles that Lua gets are numbers of our own, which no address can be, and stand for a name. Only a method is
+//! the address where Mono has it, as soon as there is one: scripts look for that in Mono's own tables. Either way just
+//! what was given out is known again, so nothing that a script says reaches Mono: a method to compile is asked for by
+//! the number it has in its file.
 
 use crate::ClassKey;
 use crate::lua::table_script::World;
@@ -26,6 +28,10 @@ pub(crate) type CollectorSlot = Arc<Mutex<Option<Collector>>>;
 pub(crate) struct Mono {
     handles: Vec<Handle>,
     numbers: HashMap<Handle, i64>,
+    /// The methods that Lua knows by their address in this game.
+    placed: HashMap<i64, Handle>,
+    /// Where the methods of a class are, once Mono has them.
+    places: HashMap<ClassKey, HashMap<u32, u64>>,
     pub collector: Weak<Mutex<Option<Collector>>>,
     /// The user has said yes to the collector for this game.
     pub may_collect: bool,
@@ -65,6 +71,9 @@ impl Mono {
             Value::Integer(n) => *n,
             _ => return None,
         };
+        if let Some(method) = self.placed.get(&number) {
+            return Some(method.clone());
+        }
         self.handles.get(usize::try_from(number.checked_sub(FIRST)?).ok()?).cloned()
     }
 }
@@ -94,6 +103,30 @@ fn class_of(lua: &Lua, handle: &Value) -> mlua::Result<Option<Class>> {
     Ok(Some(Class { process, found, below, up, index, pointer }))
 }
 
+/// Where Mono has the method, or a number of our own while it does not have it.
+fn method_number(lua: &Lua, process: &Process, found: &Metadata, class: usize, token: u32) -> mlua::Result<i64> {
+    let c = &found.classes[class];
+    let key = ClassKey { assembly: found.assemblies[c.assembly].clone(), name: c.full_name(), generics: c.generics };
+    change(lua, |w| {
+        if !w.mono.places.contains_key(&key) {
+            let places = found.method_places(process, class);
+            if !places.is_empty() {
+                w.mono.places.insert(key.clone(), places);
+            }
+        }
+        let place = w.mono.places.get(&key).and_then(|places| places.get(&token)).copied();
+        let handle = Handle::Method(key, token);
+        Ok(match place {
+            Some(_) if w.mono.placed.len() >= MOST => Err(mlua::Error::runtime("too many classes and methods")),
+            Some(at) => {
+                w.mono.placed.insert(at as i64, handle);
+                Ok(at as i64)
+            }
+            None => w.mono.number(handle),
+        })
+    })?
+}
+
 struct Class {
     process: Arc<Process>,
     found: Arc<Metadata>,
@@ -105,20 +138,13 @@ struct Class {
 }
 
 impl Class {
-    fn method_number(&self, lua: &Lua, class: usize, token: u32) -> mlua::Result<i64> {
-        let c = &self.found.classes[class];
-        let assembly = self.found.assemblies[c.assembly].clone();
-        let key = ClassKey { assembly, name: c.full_name(), generics: c.generics };
-        change(lua, |w| Ok(w.mono.number(Handle::Method(key, token))))?
-    }
-
     /// Of this class, or the closest parent that has it.
     fn find_method(&self, lua: &Lua, name: &str) -> mlua::Result<Option<i64>> {
         let mut at = Some(self.index);
         for _ in 0..64 {
             let Some(class) = at else { break };
             if let Some(method) = self.found.classes[class].methods.iter().find(|m| m.name == name) {
-                return self.method_number(lua, class, method.token).map(Some);
+                return method_number(lua, &self.process, &self.found, class, method.token).map(Some);
             }
             at = self.found.parent_class(class);
         }
@@ -265,7 +291,8 @@ pub(crate) fn setup(lua: &Lua) -> mlua::Result<()> {
             let mut all = Vec::new();
             for method in &class.found.classes[class.index].methods {
                 let entry = lua.create_table()?;
-                entry.set("method", class.method_number(lua, class.index, method.token)?)?;
+                let number = method_number(lua, &class.process, &class.found, class.index, method.token)?;
+                entry.set("method", number)?;
                 entry.set("name", method.name.as_str())?;
                 all.push(entry);
             }
@@ -363,11 +390,8 @@ pub(crate) fn setup(lua: &Lua) -> mlua::Result<()> {
                 })?;
             }
             let Some(one) = known.at(at).copied() else { return Ok(Value::Nil) };
-            let c = &found.classes[one.class];
-            let assembly = found.assemblies[c.assembly].clone();
-            let key = ClassKey { assembly, name: c.full_name(), generics: c.generics };
             let info = lua.create_table()?;
-            info.set("method", change(lua, |w| Ok(w.mono.number(Handle::Method(key, one.token))))??)?;
+            info.set("method", method_number(lua, &process, &found, one.class, one.token)?)?;
             info.set("code_start", one.start as i64)?;
             info.set("code_size", one.size as i64)?;
             Ok(Value::Table(info))
@@ -450,5 +474,7 @@ impl World {
     /// Another game has other names, and other code.
     pub(crate) fn forget_mono(&mut self) {
         self.mono.compiled = Default::default();
+        self.mono.placed.clear();
+        self.mono.places.clear();
     }
 }

@@ -112,6 +112,8 @@ struct Layout {
     runtime: u64,
     /// Of its file, in a class.
     image_of: Option<u64>,
+    /// The list of its methods, in a class. None when it is not there as we know it.
+    methods: Option<u64>,
     /// In a domain: what is compiled. None when it is not there as we know it.
     jit: Option<jit::Table>,
 }
@@ -141,6 +143,7 @@ struct Mono {
 }
 
 const TYPE_DEF: u64 = 0x0200_0000;
+const METHOD_DEF: u32 = 0x06;
 
 impl Cache {
     fn find(w: Words, image: u64, module: &Module) -> Option<Cache> {
@@ -281,6 +284,10 @@ impl Layout {
             })
         });
         let runtime = agreed(runtimes, w.word);
+        let methods = blocks.iter().filter(|(raw, ..)| !raw.methods.is_empty()).map(|(_, class, block)| {
+            places(block, &|at| w.pointer(at).is_some_and(|method| token_of(w, method, *class).is_some()))
+        });
+        self.methods = agreed(methods, w.word);
         self.image_of = agreed(blocks.iter().map(|(.., block)| places(block, &|at| at == image)), w.word);
         let missing = match (parent, fields, runtime) {
             (Some(parent), Some(fields), Some(runtime)) => {
@@ -374,6 +381,12 @@ pub fn read(
     let classes: Vec<(u32, u32)> = assemblies.iter().enumerate().flat_map(lines).collect();
     let mono = Mono { word: pointer_size, layout, statics, domains, loaded, images, homes, classes };
     Ok(Metadata::new(Framework::Mono, assemblies, Box::new(mono)))
+}
+
+/// The number of a method of this class: it begins with two flags of 2 bytes, that, and its class.
+fn token_of(w: Words, method: u64, class: u64) -> Option<u32> {
+    let token = w.number(method + 4, 4)? as u32;
+    (token >> 24 == METHOD_DEF && w.pointer(method + 8)? == class).then_some(token)
 }
 
 /// The table of methods of a class in each domain that uses it, with that domain. Its static fields come from there.
@@ -476,6 +489,21 @@ impl Reader for Mono {
         let w = self.words(memory);
         let Some(table) = self.layout.jit else { return Vec::new() };
         self.domains.iter().filter_map(|domain| table.state(w, *domain)).collect()
+    }
+
+    fn methods(&self, memory: &dyn Memory, handle: u64) -> Vec<(u32, u64)> {
+        const MOST: usize = 10_000;
+        let w = self.words(memory);
+        let Some(list) = self.layout.methods.and_then(|at| w.pointer(handle + at)) else { return Vec::new() };
+        // It does not say how many there are, and what comes after is not a method of this class.
+        let mut out = Vec::new();
+        while out.len() < MOST
+            && let Some(method) = w.pointer(w.after(list, out.len()))
+            && let Some(token) = token_of(w, method, handle)
+        {
+            out.push((token, method));
+        }
+        out
     }
 
     fn static_data(&self, memory: &dyn Memory, handle: u64) -> Option<u64> {

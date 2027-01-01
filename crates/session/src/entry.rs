@@ -1,10 +1,13 @@
 //! What a table entry is, where it points and what is there.
 
-use crate::{Comment, EntryChange, Session};
+use crate::{Comment, EntryChange, NamedFunction, Session};
 use scry_core::Memory;
 use scry_core::value::{Number, Style, ValueType};
 use scry_table::{Field, NodeId, Table};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+/// Windows gives no program memory below this.
+const LOWEST: u64 = 0x1_0000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EntryKind {
@@ -282,6 +285,52 @@ impl Session {
     /// Goes up with anything that [`Session::comments`] depends on.
     pub fn comments_revision(&self) -> (u64, u64, u64) {
         (self.table.revision(), self.process_revision, self.names_revision)
+    }
+
+    /// The functions that the table names, and those that its script names in this run of the program.
+    pub fn named_functions(&mut self) -> Vec<NamedFunction> {
+        self.refresh_symbols();
+        let remarks = self.table_script.as_ref().map(|t| t.remarks()).unwrap_or_default();
+        let said = |at: u64| remarks.get(&at).and_then(|r| r.header.as_deref());
+        let mut out = Vec::new();
+        for c in self.table.comments().into_iter().filter(|c| !c.header.trim().is_empty()) {
+            let at = self.eval_ready(&c.address, 0).ok();
+            // The script takes names away from where the function was in an earlier run.
+            let (address, header) = match at.and_then(said) {
+                Some("") => (None, c.header),
+                Some(now) => (at, now.to_string()),
+                None => (at, c.header),
+            };
+            out.push(NamedFunction { node: Some(c.node), place: c.address, address, header });
+        }
+        let listed: HashSet<u64> = out.iter().filter_map(|f| f.address).collect();
+        let mut moved: HashMap<String, usize> =
+            out.iter().enumerate().filter(|(_, f)| f.address.is_none()).map(|(i, f)| (f.header.clone(), i)).collect();
+        let mut rest: Vec<(u64, String)> =
+            remarks.into_iter().filter_map(|(at, r)| Some((at, r.header.filter(|h| !h.trim().is_empty())?))).collect();
+        rest.sort_by_key(|(at, _)| *at);
+        for (at, header) in rest.into_iter().filter(|(at, _)| !listed.contains(at)) {
+            // Scripts keep what they cannot place yet where no program has anything.
+            let address = (at >= LOWEST).then_some(at);
+            match (moved.get(&header).copied(), address) {
+                (Some(_), None) => {}
+                (Some(i), address) => {
+                    out[i].address = address;
+                    moved.remove(&header);
+                }
+                (None, address) => {
+                    out.push(NamedFunction { node: None, place: format!("{at:X}"), address, header });
+                }
+            }
+        }
+        out
+    }
+
+    /// The comment in the table of a function that the script has named here instead.
+    pub(crate) fn comment_from_before(&mut self, address: u64) -> Option<NodeId> {
+        let now = self.table_script.as_ref()?.remarks().remove(&address)?.header.filter(|h| !h.trim().is_empty())?;
+        let is_it = |f: &NamedFunction| f.address == Some(address) && f.header == now;
+        self.named_functions().into_iter().find(is_it)?.node
     }
 
     /// The notes on code and data, by address: the table's, and what its script says now.

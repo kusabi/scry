@@ -143,9 +143,14 @@ impl Engine {
                     ScriptDo::SetText { of: TextOf::Comments, to } => {
                         Action::SetTableText { part: TableText::Comments, text: to }
                     }
-                    ScriptDo::Check { text, id } => {
+                    ScriptDo::Check { text, of: Some(TextOf::TableLua) } => Action::CheckLua(text),
+                    ScriptDo::Check { of: Some(TextOf::Comments), .. } => return Err("notes are no script".into()),
+                    ScriptDo::Check { text, of } => {
                         process(session)?;
-                        let entry = id.map(|id| script(session, id)).transpose()?;
+                        let entry = match of {
+                            Some(TextOf::Script { id }) => Some(script(session, id)?),
+                            _ => None,
+                        };
                         Action::CheckScript { text, entry }
                     }
                     ScriptDo::CancelCheck => Action::CancelCheck,

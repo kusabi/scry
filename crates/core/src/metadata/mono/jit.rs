@@ -6,7 +6,7 @@
 //!   undone (4 bytes) and how long it is;
 //! - a method is two flags of 2 bytes, its number, then its class.
 
-use super::Words;
+use super::{METHOD_DEF, Words};
 use crate::metadata::getter::Getter;
 use crate::process::Module;
 
@@ -15,7 +15,6 @@ const MOST_LINES: u64 = 1 << 22;
 const MOST_ENTRIES: usize = 1 << 21;
 /// A longer function is a mistake.
 const MOST_CODE: u64 = 1 << 24;
-const METHOD_DEF: u32 = 0x06;
 
 /// Where the table is in a domain.
 #[derive(Clone, Copy, Debug)]

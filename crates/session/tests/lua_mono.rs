@@ -73,7 +73,7 @@ fn classes_methods_and_fields_are_found() {
             end
           end
         end
-        assert(count == 7 and mono_compile_method(12345) == 0 and mono_compile_method(player) == 0)
+        assert(count == 67 and mono_compile_method(12345) == 0 and mono_compile_method(player) == 0)
         local add = mono_class_findMethod(player, 'Add')
         local types, _, returns = mono_method_getSignature(add)
         assert(types == 'int,int&,string' and returns == 'void', types)
@@ -85,6 +85,80 @@ fn classes_methods_and_fields_are_found() {
         assert(update == 0x72000 and info.code_start == update and info.code_size == 0x40)
     "#)
     .unwrap();
+}
+
+/// FFIX's table looks for its functions in Mono's own table of what is compiled, by where their methods are.
+#[test]
+fn a_method_is_where_mono_has_it() {
+    run(r#"
+        local update = mono_findMethod('Game', 'Player', 'Update')
+        assert(readInteger(update + 4) == 0x06000006, 'its number in the file')
+        assert(mono_getJitInfo(0x72000).method == update)
+        for _, m in ipairs(mono_class_enumMethods(mono_findClass('Game', 'Player'))) do
+          if m.name == 'Update' then assert(m.method == update) end
+        end
+        assert(mono_method_getSignature(update) == '' and mono_method_getSignature(update + 8) == nil)
+        -- Mono has not needed those of this class yet.
+        local wake = mono_findMethod('Game', 'Unit', 'Wake')
+        assert(readQword(wake) == nil and mono_method_getSignature(wake) == '')
+    "#)
+    .unwrap();
+}
+
+/// What the script names goes before where the table says a function was in an earlier run.
+#[test]
+fn functions_are_where_the_script_names_them() {
+    let (mut s, _game) = start();
+    let old = "void Player::Update(Player* self)";
+    for (address, header) in [(0x8C2C_8610, old), (0x8C2D_0000, "void Player::Add()"), (0x8C2E_0000, "int Kept()")] {
+        let (comment, header) = (String::new(), header.to_string());
+        s.apply(Action::SetComment { address, comment, header }).unwrap();
+    }
+    let script = format!(
+        "setHeader(0x8C2C8610, '') setHeader(0x8C2D0000, '') setHeader(0x1001, 'void Player::Add()')\n\
+         setHeader(0x72000, '{old}') setHeader(0x70000, 'void Unit::Hurt()') print('named')"
+    );
+    s.consent.rule = LuaRule::Always;
+    s.apply(Action::SetTableText { part: TableText::LuaScript, text: script }).unwrap();
+    let start = Instant::now();
+    while !s.messages.iter().any(|m| m.text.contains("Table script")) {
+        assert!(start.elapsed() < Duration::from_secs(30), "{:?}", s.messages.last().map(|m| &m.text));
+        std::thread::sleep(Duration::from_millis(20));
+        s.tick();
+    }
+    let now = |s: &mut Session| {
+        let mut all: Vec<_> = s.named_functions().into_iter().map(|f| (f.header, f.address)).collect();
+        all.sort();
+        all
+    };
+    let expected = |name: &str| {
+        vec![
+            ("int Kept()".to_string(), Some(0x8C2E_0000)),
+            ("void Player::Add()".into(), None),
+            (name.into(), Some(0x72000)),
+            ("void Unit::Hurt()".into(), Some(0x70000)),
+        ]
+    };
+    assert_eq!(now(&mut s), expected(old));
+
+    // A new name stays one function: what the table has of it goes along.
+    let new = "void Player::UpdateAll()";
+    s.apply(Action::SetComment { address: 0x72000, comment: String::new(), header: new.into() }).unwrap();
+    assert_eq!(now(&mut s), expected(new));
+    assert_eq!(s.table.comments().len(), 3);
+}
+
+/// The table's own Lua is no script of two parts, and has no way to be tried.
+#[test]
+fn the_lua_of_the_table_is_only_read() {
+    let (mut s, _game) = start();
+    let mut check = |text: &str| {
+        s.apply(Action::CheckLua(text.into())).unwrap();
+        s.check.take().unwrap().result.unwrap()
+    };
+    assert!(check("-- Finds things\nlocal a = [[\nx|y\n]]\nerror('it ran')").is_ok());
+    let wrong = check("local a = 1\nlocal b = = 2").unwrap_err();
+    assert_eq!(wrong.line, Some(2), "{wrong:?}");
 }
 
 /// Without the user's yes to the collector nothing is put into the game, whatever Lua was allowed.

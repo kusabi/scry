@@ -10,7 +10,7 @@ export type TextOf = { "text": "script", id: number, } | { "text": "tableLua" } 
 /**
  * What to do about scripts. Each answers `Reply::Done`.
  */
-export type ScriptDo = { "do": "setText", of: TextOf, to: string, } | { "do": "check", text: string, id: number | null, } | { "do": "cancelCheck" } | { "do": "cancelTurning", id: number, } | { "do": "stopTimers", id: number, } | { "do": "answerQuestion", question: number, yes: boolean, } | { "do": "answerBox", question: number, button: number | null, text: string, } | { "do": "runLua", code: string, } | { "do": "stopLua" } | { "do": "clearConsole" } | { "do": "study", address: Address, 
+export type ScriptDo = { "do": "setText", of: TextOf, to: string, } | { "do": "check", text: string, of: TextOf | null, } | { "do": "cancelCheck" } | { "do": "cancelTurning", id: number, } | { "do": "stopTimers", id: number, } | { "do": "answerQuestion", question: number, yes: boolean, } | { "do": "answerBox", question: number, button: number | null, text: string, } | { "do": "runLua", code: string, } | { "do": "stopLua" } | { "do": "clearConsole" } | { "do": "study", address: Address, 
 /**
  * The script finds its place by the bytes there, which may survive an update of the
  * program, and not by the address.

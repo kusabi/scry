@@ -69,7 +69,7 @@ pub use value::{Notation, Number, ValueError, ValueType, pattern, real};
 pub use watch::{Bytes, Event, Look, Want};
 
 /// Goes up when a message, request or reply changes shape.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 
 /// Most bytes that one look at memory gives, and that one write takes.
 pub const MOST_BYTES: usize = 4096;
