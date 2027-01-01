@@ -1,0 +1,4 @@
+# The formatters want these line endings, whatever Git is set to.
+* text=auto eol=lf
+*.ico binary
+*.CT -text
