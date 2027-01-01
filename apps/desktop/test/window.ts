@@ -45,6 +45,8 @@ export async function until<T>(
   throw new Error(`${what}: ${last}`);
 }
 
+const GONE = "the window is gone";
+
 export class Window {
   #socket: WebSocket;
   #calls = new Map<number, (answer: { result?: unknown; error?: unknown }) => void>();
@@ -56,6 +58,11 @@ export class Window {
       const answer = JSON.parse(String(data));
       this.#calls.get(answer.id)?.(answer);
       this.#calls.delete(answer.id);
+    };
+    // A window that closes takes its answers with it.
+    socket.onclose = () => {
+      for (const done of this.#calls.values()) done({ error: GONE });
+      this.#calls.clear();
     };
   }
 
@@ -102,6 +109,7 @@ export class Window {
   async call(method: string, params: object = {}) {
     const id = ++this.#last;
     const answer = await new Promise<{ result?: unknown; error?: unknown }>((done) => {
+      if (this.#socket.readyState !== WebSocket.OPEN) return done({ error: GONE });
       this.#calls.set(id, done);
       this.#socket.send(JSON.stringify({ id, method, params }));
     });
