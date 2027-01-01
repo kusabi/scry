@@ -1,0 +1,23 @@
+// How Windows shows the engine, in Task Manager for one. `build.rs` gives the version.
+1 ICON "../../apps/desktop/src-tauri/icons/icon.ico"
+
+1 VERSIONINFO
+FILEVERSION MAJOR, MINOR, PATCH, 0
+PRODUCTVERSION MAJOR, MINOR, PATCH, 0
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Scry Engine"
+            // Without this, .NET and PowerShell show none of these.
+            VALUE "FileVersion", VERSION
+            VALUE "ProductName", "Scry"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END

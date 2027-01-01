@@ -21,6 +21,10 @@ windows = { workspace = true, features = [
     "Win32_System_Pipes",
 ] }
 
+[build-dependencies]
+# The same version as Tauri uses, so that it is built once.
+embed-resource = "3"
+
 [dev-dependencies]
 scry-protocol = { workspace = true, features = ["client"] }
 scry-testbed.workspace = true
