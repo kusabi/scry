@@ -1,24 +1,49 @@
 import { useState } from "react";
+import { Code } from "../code/Code";
+import { tellNoted } from "../code/noted";
 import { useCommands } from "../commands";
-import { type Act, ask, useAnswer } from "../engine";
-import { Field, Head, Problem } from "../Field";
+import { type Act, ask, openWindow, useAnswer } from "../engine";
+import { Head, Problem } from "../Field";
 import { goTo, useGoals } from "../go";
 import { List } from "../List";
+import type { Items } from "../Menu";
 import { Panes } from "../main/Panes";
 import { openContextMenu } from "../openContextMenu";
-import type { ConnectionRow } from "../protocol";
+import type { ConnectionRow, Status } from "../protocol";
 
-/** Functions that the table names, what they call and what calls them. */
-export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }) {
+const FUNCTION_MENU: Items = [
+  ["Edit properties…", "Edit properties of function…"],
+  ["Remove its name", "Remove name of function"],
+  null,
+  ["Show on the Code page", "Show code of function"],
+];
+
+const CONNECTION_MENU: Items = [
+  ["Go to it", "Show connection"],
+  ["Go to the line that calls", "Show line that calls"],
+  null,
+  ["Edit properties…", "Edit properties of connection…"],
+  ["Show on the Code page", "Show code of connection"],
+];
+
+/** Of a call through a pointer, or from code of no known function, only the line is known. */
+const isFunction = (row: ConnectionRow) => !row.lines.includes(row.address);
+
+/** Functions that the table names, their code, what they call and what calls them. */
+export function FunctionsPage(props: { status: Status; shown: boolean; act: Act }) {
+  const { status, shown: isShown, act } = props;
+  const attached = !!status.process?.running;
   const { data } = useAnswer("functions", { type: "functions" }, 500);
   const [filter, setFilter] = useState("");
   const [type, setType] = useState("");
-  /** Where the user has been. The last one is shown. */
+  /** Where the user has been in the code. The last one is shown. */
   const [visited, setVisited] = useState<string[]>([]);
-  /** One whose place is not there now, or has no name. */
+  /** The function that the code says a place is in. */
+  const [located, setLocated] = useState<{ at: string; start: string | undefined } | null>(null);
+  /** One whose place is not there now. */
   const [pickedId, setPickedId] = useState<number | null>(null);
-  const [picked, setPicked] = useState<ConnectionRow | null>(null);
-  const address = visited.at(-1);
+  const [picked, setPicked] = useState<{ list: string; row: ConnectionRow } | null>(null);
+  const at = visited.at(-1);
   const all = data ?? [];
   const types = [...new Set(all.flatMap((f) => f.types))].sort();
   const words = filter.toLowerCase().split(/\s+/);
@@ -26,7 +51,14 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
     const text = `${f.signature} ${f.note}`.toLowerCase();
     return (!type || f.types.includes(type)) && words.every((w) => text.includes(w));
   });
-  const chosen = all.find((f) => (address ? f.address === address : f.id === pickedId));
+  // A place with a name is a function, whatever the program says. None until the code is read.
+  const address =
+    at && !all.some((f) => f.address === at)
+      ? located?.at === at
+        ? (located.start ?? at)
+        : undefined
+      : at;
+  const chosen = all.find((f) => (at ? f.address === address : f.id === pickedId));
 
   const visit = (to: string) => {
     setPicked(null);
@@ -37,59 +69,61 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
     "connections",
     attached && address ? { type: "connections", address } : null,
   );
-  const openCode = (at: string | null | undefined) => at && goTo({ page: "code", address: at });
+  const openCode = (to: string | undefined) => to && goTo({ page: "code", address: to });
+  const edit = (to: string | undefined) => to && act(openWindow({ type: "function", address: to }));
   const back = () => setVisited((was) => (was.length > 1 ? was.slice(0, -1) : was));
-  const clear = () =>
-    chosen?.address &&
-    act(ask({ type: "setComment", address: chosen.address, comment: null, header: "" }));
+  const clear = async () => {
+    if (!chosen?.address) return;
+    const at = chosen.address;
+    if (await act(ask({ type: "setComment", address: at, comment: null, header: "" }))) tellNoted();
+  };
+  const row = picked?.row;
   useCommands(
-    "functions",
+    "function-list",
     [
+      {
+        name: "Edit properties of function…",
+        disabled: !attached || !address,
+        run: () => edit(address),
+      },
       { name: "Show code of function", disabled: !address, run: () => openCode(address) },
-      { name: "Go back to last function", disabled: visited.length < 2, run: back },
-      { name: "Remove name of function", disabled: !chosen?.address, run: clear },
+      { name: "Remove name of function", disabled: !attached || !chosen?.address, run: clear },
       {
         name: "Show connection",
         listKeys: "Enter",
-        disabled: !picked,
-        run: () => picked && visit(picked.address),
+        disabled: !row,
+        run: () => row && visit(row.address),
       },
-      { name: "Show code of connection", disabled: !picked, run: () => openCode(picked?.address) },
+      {
+        name: "Edit properties of connection…",
+        disabled: !attached || !row || !isFunction(row),
+        run: () => edit(row?.address),
+      },
+      { name: "Show code of connection", disabled: !row, run: () => openCode(row?.address) },
       {
         name: "Show line that calls",
-        disabled: !picked?.lines.length,
-        run: () => openCode(picked?.lines[0]),
+        disabled: !row?.lines.length,
+        run: () => row?.lines[0] && visit(row.lines[0]),
       },
     ],
     "functions",
   );
   const connections = (title: string, about: string, rows: ConnectionRow[] | undefined) => (
-    <div className="column" key={title}>
+    <div className="column connections" key={title}>
       <Head title={title}>
         <small>{rows?.length.toLocaleString()}</small>
       </Head>
       <List
         label={title}
         count={rows?.length ?? 0}
-        at={(row) => rows?.[row]}
-        keyOf={(row, i) => `${row.address}/${i}`}
-        isPicked={(row) => row === picked}
-        onPick={setPicked}
+        at={(n) => rows?.[n]}
+        keyOf={(row, n) => `${row.address}/${n}`}
+        isPicked={(row) => picked?.list === title && picked.row.address === row.address}
+        onPick={(row) => setPicked({ list: title, row })}
         onOpen={(row) => visit(row.address)}
-        onMenu={(event, row, element) =>
-          row &&
-          openContextMenu(
-            event,
-            [
-              ["Show what it is connected to", "Show connection"],
-              ["Show code", "Show code of connection"],
-              ["Show the line", "Show line that calls"],
-            ],
-            element,
-          )
-        }
+        onMenu={(event, row, element) => row && openContextMenu(event, CONNECTION_MENU, element)}
         style={{ "--columns": "minmax(0, 1fr) 4em" } as React.CSSProperties}
-        empty={address ? about : ""}
+        empty={view ? about : ""}
       >
         {(row) => (
           <>
@@ -106,7 +140,7 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
     <Panes
       name="functions"
       page="functions"
-      labels={["functions", "the name"]}
+      labels={["functions", "calls"]}
       left={
         <>
           <Head title="Functions">
@@ -132,7 +166,7 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
           <List
             label="Functions"
             count={shown.length}
-            at={(row) => shown[row]}
+            at={(n) => shown[n]}
             keyOf={(f) => f.id}
             isPicked={(f) => f === chosen}
             onPick={(f) => {
@@ -140,22 +174,11 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
               if (f.address) visit(f.address);
               else setVisited([]);
             }}
-            onOpen={(f) => openCode(f.address)}
-            onMenu={(event, f, element) =>
-              f &&
-              openContextMenu(
-                event,
-                [
-                  ["Show code", "Show code of function"],
-                  null,
-                  ["Remove its name", "Remove name of function"],
-                ],
-                element,
-              )
-            }
+            onOpen={(f) => edit(f.address ?? undefined)}
+            onMenu={(event, f, element) => f && openContextMenu(event, FUNCTION_MENU, element)}
             empty={
               all.length === 0
-                ? "Functions you name show here. Right-click a line of code and choose Comment: the text above the line is the name of its function."
+                ? "Functions you name show here. Right-click a line of code and choose Function properties."
                 : "None has that in its name."
             }
           >
@@ -171,21 +194,38 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
         </>
       }
       middle={
+        <Code
+          page="functions"
+          offers={isShown}
+          target={null}
+          history={{ visited, setVisited }}
+          onLocated={(at, start) => setLocated({ at, start })}
+          empty={
+            chosen ? "The place of this function is not in the program now." : "Choose a function."
+          }
+          status={status}
+          act={act}
+          onShowMemory={(address) => goTo({ page: "memory", address })}
+          onWatch={() => goTo({ page: "breakpoints" })}
+        />
+      }
+      right={
         <>
-          <Head
-            title={
-              address ? <span className="mono">{chosen?.signature ?? address}</span> : "Connections"
-            }
-          >
-            {visited.length > 1 && (
-              <button type="button" onClick={back}>
-                Back
-              </button>
-            )}
-            <button type="button" disabled={!address} onClick={() => openCode(address)}>
-              Show code
-            </button>
-          </Head>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: the list has the same menu for keys */}
+          <div onContextMenu={(e) => address && openContextMenu(e, FUNCTION_MENU)}>
+            <Head
+              title={
+                <span title={chosen?.signature}>{chosen?.name ?? address ?? "Connections"}</span>
+              }
+            >
+              {visited.length > 1 && (
+                <button type="button" onClick={back}>
+                  Back
+                </button>
+              )}
+            </Head>
+            {chosen?.note && <p className="function-note">{chosen.note}</p>}
+          </div>
           {view?.start && (
             <p className="notice">
               No function starts here.{" "}
@@ -205,62 +245,11 @@ export function FunctionsPage({ attached, act }: { attached: boolean; act: Act }
             </div>
           )}
           <Problem text={problem} />
-          <div className="code-stop columns">
-            {connections("Called by", "Nothing calls it directly.", view?.callers)}
-            {connections("Calls", "It calls nothing.", view?.calls)}
-            {(view?.takers.length ?? 0) > 0 && connections("Address taken by", "", view?.takers)}
-          </div>
+          {connections("Calls", "It calls nothing.", view?.calls)}
+          {connections("Called by", "Nothing calls it directly.", view?.callers)}
+          {(view?.takers.length ?? 0) > 0 && connections("Address taken by", "", view?.takers)}
         </>
       }
-      right={<Name key={`${address}/${chosen?.id}`} address={address} of={chosen} act={act} />}
     />
-  );
-}
-
-/** What the function is called, and notes about it. */
-function Name(props: {
-  address: string | undefined;
-  of: { signature: string; note: string; place: string } | undefined;
-  act: Act;
-}) {
-  const { address, of, act } = props;
-  const [signature, setSignature] = useState(of?.signature ?? "");
-  const [note, setNote] = useState(of?.note ?? "");
-  const same = signature === (of?.signature ?? "") && note === (of?.note ?? "");
-  const save = () => {
-    if (!address || same) return;
-    const header = [signature.trim(), note.trim()].filter(Boolean).join("\n");
-    act(ask({ type: "setComment", address, comment: null, header }));
-  };
-  return (
-    <>
-      <Head title="Name and notes" />
-      <div className="fields">
-        {address || of ? (
-          <>
-            <Field
-              label="What it is called, takes and returns"
-              hint="void Player::hit(int damage)"
-              mono
-              value={signature}
-              onChange={setSignature}
-              onEnter={save}
-            />
-            <label>
-              Notes
-              <textarea rows={8} value={note} onChange={(e) => setNote(e.target.value)} />
-            </label>
-            {of && <small className="mono">{of.place}</small>}
-          </>
-        ) : (
-          <p className="empty">Choose a function.</p>
-        )}
-      </div>
-      <div className="actions control">
-        <button type="button" className="primary grow" disabled={!address || same} onClick={save}>
-          Save
-        </button>
-      </div>
-    </>
   );
 }

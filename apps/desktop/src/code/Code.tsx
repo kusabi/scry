@@ -1,12 +1,14 @@
 import {
+  type Dispatch,
   type KeyboardEvent,
   type MouseEvent,
+  type SetStateAction,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { useCommands } from "../commands";
+import { type Page, useCommands } from "../commands";
 import { type Act, ask, openWindow } from "../engine";
 import { goTo } from "../go";
 import { Headings, useColumns } from "../Headings";
@@ -17,6 +19,7 @@ import { CodeSearch } from "./CodeSearch";
 import { codeMenu } from "./codeMenu";
 import { type LineHandlers, Listing } from "./Listing";
 import { destination, useNames } from "./labels";
+import { tellNoted, useNoted } from "./noted";
 import { Patches } from "./Patches";
 import { replaceWithNothing, spaced } from "./patching";
 import { useLineSelection } from "./useLineSelection";
@@ -34,10 +37,22 @@ export function Code(props: {
   onShowMemory?: (address: string) => void;
   /** Goes to where the debugger shows what it found. */
   onWatch?: () => void;
+  /** The page it is on. */
+  page?: Page;
+  /** Of several in a window, only one may offer its commands. */
+  offers?: boolean;
+  /** Where the user has been, for a page that goes along. It then starts nowhere. */
+  history?: { visited: string[]; setVisited: Dispatch<SetStateAction<string[]>> };
+  /** Tells which function the place that is shown is in, once its code is read. */
+  onLocated?: (at: string, start: string | undefined) => void;
+  /** Shown while there is nowhere to go. */
+  empty?: string;
 }) {
   const { target, status, act, ownWindow, onShowMemory, onWatch } = props;
+  const { page = "code", offers = true, history, onLocated, empty } = props;
+  const own = useState<string[]>([]);
   /** Where the user has been. The last one is shown. */
-  const [visited, setVisited] = useState<string[]>([]);
+  const [visited, setVisited] = history ? [history.visited, history.setVisited] : own;
   const [typed, setTyped] = useState("");
   /** The text to find code by. */
   const [looked, setLooked] = useState("");
@@ -47,8 +62,7 @@ export function Code(props: {
   /** The line with a box to type in. */
   const [editing, setEditing] = useState<string | null>(null);
   const [commenting, setCommenting] = useState<string | null>(null);
-  /** Counts the comments that were saved, to read the code anew. */
-  const [noted, setNoted] = useState(0);
+  const noted = useNoted();
   const code = useRef<HTMLDivElement>(null);
   const { lines, setLines, onScroll } = useListing(
     // Without a process there is nothing to read.
@@ -66,6 +80,13 @@ export function Code(props: {
   const { names, toggle } = useNames();
   const start = line?.function?.start;
   const patches = status?.patches ?? [];
+  const about = address && lines.find((l) => BigInt(`0x${l.address}`) === BigInt(`0x${address}`));
+  const isRead = !!about;
+  const aboutStart = about ? about.function?.start : undefined;
+  // Before it is drawn, or what goes along would be gone for a moment.
+  useLayoutEffect(() => {
+    if (address && isRead) onLocated?.(address, aboutStart);
+  }, [address, isRead, aboutStart]);
 
   const visit = (to: string) => setVisited((all) => (all.at(-1) === to ? all : [...all, to]));
   const pid = status?.process?.pid;
@@ -87,7 +108,7 @@ export function Code(props: {
   }, [target]);
   // With nowhere to go yet, the program's own code is shown.
   useEffect(() => {
-    if (pid === undefined) return;
+    if (pid === undefined || history) return;
     let old = false;
     ask({ type: "modules" }).then(
       (modules) => {
@@ -133,8 +154,11 @@ export function Code(props: {
   useLayoutEffect(() => {
     // A page that is hidden cannot scroll: that waits until it is shown.
     if (!here.current?.offsetParent || scrolled.current === address) return;
-    // Braces: newer browsers return a promise here, which React takes for a mistake.
-    here.current.scrollIntoView({ block: "center" });
+    const section = here.current.closest("section");
+    const isFirst = section?.querySelector(".line") === here.current;
+    // A page about functions shows one from its heading on.
+    if (history && isFirst) section?.scrollIntoView({ block: "start" });
+    else here.current.scrollIntoView({ block: "center" });
     scrolled.current = address;
   });
 
@@ -194,7 +218,7 @@ export function Code(props: {
     if (!commenting) return false;
     const request = { type: "setComment", address: commenting, comment, header } as const;
     const saved = await act(ask(request));
-    if (saved) setNoted((n) => n + 1);
+    if (saved) tellNoted();
     return !!saved;
   };
   const menu = (event: MouseEvent<HTMLDivElement>) => {
@@ -256,52 +280,71 @@ export function Code(props: {
     rows[at + step]?.scrollIntoView({ block: "nearest" });
   };
   useCommands(
-    ownWindow ? "code-window" : "code",
-    [
-      { name: "Go to target", listKeys: "Enter", disabled: !destined, run: follow },
-      { name: "Go back", listKeys: "Esc", disabled: visited.length < 2, run: back },
-      { name: "Edit comment", listKeys: ";", disabled: !line, run: comment },
-      {
-        name: "Open code in own window",
-        disabled: !address,
-        run: () => address && openWindow({ type: "code", address: picked ?? address }),
-      },
-      { name: "Replace with nothing", disabled: !selected.length, run: nothing },
-      { name: "Edit instruction", disabled: !line, run: edit },
-      {
-        name: "Copy instruction",
-        listKeys: "Ctrl+C",
-        disabled: !selected.length,
-        run: () => copyLine("line"),
-      },
-      {
-        name: "Copy instruction address",
-        disabled: !selected.length,
-        run: () => copyLine("address"),
-      },
-      { name: "Copy instruction bytes", disabled: !selected.length, run: () => copyLine("bytes") },
-      { name: "Copy instruction text", disabled: !selected.length, run: () => copyLine("text") },
-      { name: "Add breakpoint", keys: "F9", disabled: !line, run: addBreakpoint },
-      { name: "Set next line to run here", disabled: !line || !paused, run: setNextLine },
-      { name: "Go to start of function", disabled: !start, run: toStart },
-      {
-        name: "Find code that uses it",
-        disabled: !picked && !typed.trim(),
-        run: () => find("uses"),
-      },
-      { name: "Find callers", disabled: !start && !typed.trim(), run: () => find("callers") },
-      { name: "Find what it accesses", disabled: !line || many, run: findAccessed },
-      {
-        name: names ? "Show module+offset" : "Show function names",
-        run: toggle,
-      },
-      { name: "Show instruction in memory", disabled: !address || !onShowMemory, run: inMemory },
-    ],
-    "code",
+    ownWindow ? "code-window" : `${page}-lines`,
+    !offers
+      ? []
+      : [
+          { name: "Go to target", listKeys: "Enter", disabled: !destined, run: follow },
+          { name: "Go back", listKeys: "Esc", disabled: visited.length < 2, run: back },
+          { name: "Edit comment", listKeys: ";", disabled: !line, run: comment },
+          {
+            name: "Open code in own window",
+            disabled: !address,
+            run: () => address && openWindow({ type: "code", address: picked ?? address }),
+          },
+          { name: "Replace with nothing", disabled: !selected.length, run: nothing },
+          { name: "Edit instruction", disabled: !line, run: edit },
+          {
+            name: "Copy instruction",
+            listKeys: "Ctrl+C",
+            disabled: !selected.length,
+            run: () => copyLine("line"),
+          },
+          {
+            name: "Copy instruction address",
+            disabled: !selected.length,
+            run: () => copyLine("address"),
+          },
+          {
+            name: "Copy instruction bytes",
+            disabled: !selected.length,
+            run: () => copyLine("bytes"),
+          },
+          {
+            name: "Copy instruction text",
+            disabled: !selected.length,
+            run: () => copyLine("text"),
+          },
+          { name: "Add breakpoint", keys: "F9", disabled: !line, run: addBreakpoint },
+          { name: "Set next line to run here", disabled: !line || !paused, run: setNextLine },
+          { name: "Go to start of function", disabled: !start, run: toStart },
+          {
+            name: "Function properties…",
+            disabled: !start,
+            run: () => start && act(openWindow({ type: "function", address: start })),
+          },
+          {
+            name: "Find code that uses it",
+            disabled: !picked && !typed.trim(),
+            run: () => find("uses"),
+          },
+          { name: "Find callers", disabled: !start && !typed.trim(), run: () => find("callers") },
+          { name: "Find what it accesses", disabled: !line || many, run: findAccessed },
+          {
+            name: names ? "Show module+offset" : "Show function names",
+            run: toggle,
+          },
+          {
+            name: "Show instruction in memory",
+            disabled: !address || !onShowMemory,
+            run: inMemory,
+          },
+        ],
+    page,
   );
   useCommands(
-    "code-pages",
-    ownWindow
+    `${page}-pages`,
+    ownWindow || !offers
       ? []
       : [
           { name: "Write script for this code", disabled: !line || many, run: writeScript },
@@ -312,12 +355,12 @@ export function Code(props: {
             run: () => start && goTo({ page: "functions", address: start }),
           },
         ],
-    "code",
+    page,
   );
   // Without a page: a step is done where the user is, and the code page follows it.
   useCommands(
-    "stepping",
-    ownWindow
+    `${page}-stepping`,
+    ownWindow || !offers
       ? []
       : [
           { name: "Step into", keys: "F11", disabled: !paused, run: () => stepTo("into") },
@@ -399,8 +442,9 @@ export function Code(props: {
           {status && !status.process && (
             <p className="empty">No process attached. Attach with Ctrl+P to see its code.</p>
           )}
+          {status?.process && !address && empty && <p className="empty">{empty}</p>}
           <Listing
-            lines={status?.process ? lines : NONE}
+            lines={status?.process && address ? lines : NONE}
             address={address}
             here={here}
             picked={picked}

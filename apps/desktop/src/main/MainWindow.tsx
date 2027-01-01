@@ -194,13 +194,14 @@ export function MainWindow() {
               onShowMemory={showMemory}
               onWatch={() => setPage("breakpoints")}
               shown={page === "code"}
+              offers={page !== "functions"}
             />
           </PageOf>
           <PageOf page="data" shown={page}>
             <ObjectsPage attached={attached} act={act} />
           </PageOf>
           <PageOf page="functions" shown={page}>
-            <FunctionsPage attached={attached} act={act} />
+            <FunctionsPage status={status} shown={page === "functions"} act={act} />
           </PageOf>
           <PageOf page="scripts" shown={page}>
             <ScriptsPage status={status} act={act} />

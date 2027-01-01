@@ -41,6 +41,7 @@ const one = (ownWindow: boolean): Items => [
   "Go to target",
   ["Back", "Go back"],
   "Go to start of function",
+  "Function properties…",
   FIND,
   null,
   ["Comment…", "Edit comment"],

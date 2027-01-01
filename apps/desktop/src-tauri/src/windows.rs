@@ -46,6 +46,10 @@ pub enum Popup {
     Code {
         address: String,
     },
+    /// What the function at an address is called, and notes. Hexadecimal.
+    Function {
+        address: String,
+    },
     /// The base and offsets of one entry of the table.
     Path {
         id: u64,
@@ -119,6 +123,7 @@ pub async fn open_window(app: AppHandle, popup: Popup) -> Result<(), String> {
             let label = format!("values-{}", ids.join("-"));
             (label, "Change values".into(), 440.0, 360.0)
         }
+        Popup::Function { address } => (format!("function-{address}"), format!("Function at {address}"), 480.0, 360.0),
         Popup::Code { address } => (format!("code-{address}"), format!("Code at {address}"), 760.0, 640.0),
     };
     let shown = match app.get_webview_window(&label) {

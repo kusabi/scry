@@ -45,8 +45,17 @@ label.switch {
 .list .item.selected {
   background: var(--selected);
 }
-.code-stop.columns > .column {
-  flex: 1 1 0;
+.connections + .connections {
+  border-top: 1px solid var(--line);
+}
+.function-note {
+  max-height: 8em;
+  margin: 0;
+  padding: 6px calc(var(--inset) + var(--pad));
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
 }
 .fold {
   display: inline-block;

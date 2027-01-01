@@ -10,6 +10,7 @@ import { AddAddress } from "./popups/AddAddress";
 import { Detach } from "./popups/Changed";
 import { Collector } from "./popups/Collector";
 import { Commands } from "./popups/Commands";
+import { FunctionProperties } from "./popups/FunctionProperties";
 import { Global } from "./popups/Global";
 import { PointerPath } from "./popups/PointerPath";
 import { Processes } from "./popups/Processes";
@@ -55,6 +56,9 @@ function Window({ label }: { label: string }) {
   if (label.startsWith("path-")) return <PointerPath id={Number(label.slice("path-".length))} />;
   if (label === "global-new") return <Global id={null} />;
   if (label.startsWith("global-")) return <Global id={Number(label.slice("global-".length))} />;
+  if (label.startsWith("function-")) {
+    return <FunctionProperties address={label.slice("function-".length)} />;
+  }
   if (label.startsWith("values-")) {
     return <SetValues ids={label.slice("values-".length).split("-").map(Number)} />;
   }

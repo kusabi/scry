@@ -4,13 +4,15 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PORT, until, Window } from "./window.ts";
 
-const BUILT = join(import.meta.dirname, "../../../target/debug");
+/** Built elsewhere, it can be tested while the app of `just dev` is open. */
+const TARGET = process.env.CARGO_TARGET_DIR ?? join(import.meta.dirname, "../../../target");
+const BUILT = resolve(TARGET, "debug");
 /** Pictures of the windows, to look at. */
 const PICTURES = join(BUILT, "pictures");
 mkdirSync(PICTURES, { recursive: true });
@@ -529,8 +531,39 @@ test("find a value, change it, find what writes it, leave", { timeout: 90_000 },
   await key("textarea[aria-label='Lua to run']", "Enter");
   await main.until(`document.querySelector(".console .returned")?.textContent === "42"`);
   await picture(main, "scripts");
+  // The table's own Lua is no script for the program: only how it is written is looked at.
+  await main.run(
+    `all("[aria-label=Scripts] .item").find((e) => e.textContent.startsWith("Table's Lua")).click()`,
+  );
+  await main.until(`shown(".editor textarea")?.value === ""`);
+  await main.run(`fill(".editor textarea", "-- Names things\\nlocal a = 1")`);
+  await main.run(`press("Check")`);
+  await main.until(`shown(".good")?.textContent.includes("not run")`);
+  await main.run(`fill(".editor textarea", "")`);
+
+  // A function gets a name on the page Code, and then shows with its code and what it calls.
+  await go("Code");
+  await main.run(`fill("[aria-label='Go to address']", "${writer}")`);
+  await key("[aria-label='Go to address']", "Enter");
+  await main.until(`shown(".line.selected")?.dataset.address === "${writer}"`);
+  await choose("Function properties");
+  const properties = await Window.open(/^function-/);
+  await properties.until(`document.querySelector("textarea")`);
+  await properties.run(`fill("input", "void Game::write(int a)")`);
+  await properties.run(`fill("textarea", "Writes the gold")`);
+  await picture(properties, "function-properties");
+  await properties.run(`setTimeout(() => press("Save"))`);
+  await gone(/^function-/);
+  await go("Functions");
+  const named = `all(".page:not([hidden]) .item").find((e) => e.textContent === "Game::write")`;
+  await main.until(named);
+  await main.run(`${named}.click()`);
+  await main.until(`shown("h3.named")?.textContent.includes("Game::write")`);
+  await main.until(`shown(".line")`);
+  await main.until(`shown(".function-note")?.textContent === "Writes the gold"`);
+  await picture(main, "functions");
   // A page that shows has asked the engine by then.
-  for (const page of ["Pointers", "Functions", "Trace", "Data", "Metadata"]) {
+  for (const page of ["Pointers", "Trace", "Data", "Metadata"]) {
     await go(page);
     await main.until(`shown(".page:not([hidden]) .empty")`);
     await picture(main, page.toLowerCase());
