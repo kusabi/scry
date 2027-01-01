@@ -81,25 +81,6 @@ const MENUS: { title: string; items: (string | null)[] }[] = [
       "Reset pane widths",
     ],
   },
-  {
-    title: "Script",
-    items: [
-      "New script",
-      "Write script for this code",
-      null,
-      "Turn script on or off",
-      "Check script",
-      "Find in script",
-      "Comment script lines",
-      "Stop timers of script",
-      null,
-      "Rename script",
-      "Remove script",
-      null,
-      "Stop Lua",
-      "Clear Lua console",
-    ],
-  },
   { title: "Help", items: ["Show all commands", null, "About Scry"] },
 ];
 
