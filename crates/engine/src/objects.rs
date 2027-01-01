@@ -11,8 +11,10 @@ use scry_protocol::{
     Address, FIELD_TYPES, FieldKind, FindValue, GlobalEdit, GlobalRow, KnownView, ObjectColumn, ObjectDo, ObjectLine,
     ObjectView, Reply, Request, SuggestedRow, SuggestedView, TypeRow, ValuePath,
 };
-use scry_session::{Action, FieldChange, GLOBALS, GlobalChange, Session, UNKNOWN, field_type, is_unnamed, named_type};
-use scry_table::{Field, NodeId};
+use scry_session::{
+    Action, FieldChange, GLOBALS, GlobalChange, Session, UNKNOWN, field_type, is_unnamed, named_type, type_of,
+};
+use scry_table::{Field, NodeId, Place};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -393,6 +395,27 @@ fn global_change(edit: GlobalEdit, session: &Session) -> GlobalChange {
     }
 }
 
+/// A new entry of the table, as one step of its history.
+fn add_place(session: &mut Session, way: &str, name: String, kind: &str, size: u32) -> Result<(), String> {
+    let pointer_size = process(session)?.pointer_size();
+    // The table has no type for pointers: they are whole numbers shown in hexadecimal.
+    let (kind, display) = match kind {
+        "Pointer" if pointer_size == 8 => ("8 Bytes", "hexadecimal"),
+        "Pointer" => ("4 Bytes", "hexadecimal"),
+        other => (other, ""),
+    };
+    let (core, style) = type_of(kind, size, display, pointer_size)
+        .ok_or_else(|| format!("an entry of the table cannot be of the type {kind}"))?;
+    let (base, offsets) = crate::table::path(session, way)?;
+    step(session, |session| {
+        let entry = crate::scans::add(session, &base, &offsets, Place::Inside(None))?;
+        let mut change = session.entry_change(entry);
+        convert::set_format(&mut change, convert::format_of(core, style, false), size as usize);
+        change.description = name;
+        session.apply(Action::EditEntry { entry, change: Box::new(change) })
+    })
+}
+
 /// An offset in hexadecimal, with a sign if it likes.
 fn offset(text: &str) -> Result<i64, String> {
     scry_protocol::parse_offset(text).map_err(|e| e.to_string())
@@ -464,6 +487,10 @@ impl Engine {
                 change: global_change(change, session),
             },
             ObjectDo::RemoveGlobal { id } => Action::RemoveGlobal(node(session, id)?),
+            ObjectDo::AddPlace { way, name, kind, size } => {
+                add_place(session, &way, name, &kind, size)?;
+                return Ok(Reply::Done);
+            }
             ObjectDo::Suggest => Action::ReadGameCode,
         };
         session.apply(action)?;

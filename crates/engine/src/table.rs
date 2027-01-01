@@ -46,7 +46,7 @@ fn stored(session: &mut Session, typed: &str) -> Result<String, String> {
 }
 
 /// The same for a whole pointer path, as its base and offsets in the order they are followed.
-fn path(session: &mut Session, typed: &str) -> Result<(String, Vec<String>), String> {
+pub(crate) fn path(session: &mut Session, typed: &str) -> Result<(String, Vec<String>), String> {
     let (base, offsets) = split_path(typed).map_err(|e| e.to_string())?;
     Ok((stored(session, &base)?, offsets.into_iter().map(scry_protocol::offset_text).collect()))
 }

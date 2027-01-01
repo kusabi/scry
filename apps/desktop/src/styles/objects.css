@@ -1,0 +1,62 @@
+/* Objects */
+.list .item > .part {
+  font-weight: 600;
+}
+.list .item > .unnamed {
+  color: var(--dim);
+  font-style: italic;
+}
+.list .item.place.guessed {
+  color: var(--dim);
+}
+.list .item > .pointer {
+  color: var(--pointer);
+}
+.list .item > .differs {
+  color: var(--changed);
+  font-weight: 600;
+}
+.list .item > .kind {
+  color: var(--dim);
+}
+.row.head > .compared {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.compared > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compared > button {
+  min-height: 0;
+  padding: 0 6px;
+  background: none;
+}
+.row.head.paths {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.bar > input.bytes {
+  flex: 0 0 76px;
+}
+.bar > .notice {
+  margin: 0;
+}
+.pane-head .segments {
+  flex: none;
+}
+.pane-head .segments > button {
+  padding: 0 10px;
+}
+/* Below a global, as high as what is in it. */
+.type-form {
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+.type-form > .fields {
+  flex: none;
+}
+.type-form > .actions {
+  border-top: 0;
+}

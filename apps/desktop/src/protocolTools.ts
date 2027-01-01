@@ -207,7 +207,19 @@ address: Address | null, value: string | null, };
 /**
  * Changes to what is known. Each is one step of the table's history, and answers `Reply::Done`.
  */
-export type ObjectDo = { "do": "addType", name: string, } | { "do": "renameType", id: number, name: string, } | { "do": "removeType", id: number, } | { "do": "editField", of: string, field: number | null, change: FieldEdit, } | { "do": "removeField", id: number, } | { "do": "editGlobal", id: number | null, change: GlobalEdit, } | { "do": "removeGlobal", id: number, } | { "do": "suggest" };
+export type ObjectDo = { "do": "addType", name: string, } | { "do": "renameType", id: number, name: string, } | { "do": "removeType", id: number, } | { "do": "editField", of: string, field: number | null, change: FieldEdit, } | { "do": "removeField", id: number, } | { "do": "editGlobal", id: number | null, change: GlobalEdit, } | { "do": "removeGlobal", id: number, } | { "do": "addPlace", 
+/**
+ * Such as `[game.exe+10]+8`.
+ */
+way: string, name: string, 
+/**
+ * One of `FIELD_TYPES`, or any that the table has.
+ */
+kind: string, 
+/**
+ * In bytes, for text and bytes.
+ */
+size: number, } | { "do": "suggest" };
 
 export type FieldEdit = { 
 /**

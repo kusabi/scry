@@ -14,13 +14,14 @@ A modern memory scanner and debugger. Scan and edit memory, run the scripts of t
 | Code | Disassembly with the names of functions, typing instructions over others, and finding code by what it uses, calls or says |
 | Breakpoints | Find what writes to or accesses an address. Stop, with conditions; step; change registers |
 | Pointers | Find the pointers that lead to a value in every run |
+| Objects | Map out the objects of a program: globals, types and their fields, live values, objects side by side, and the pointer paths from an object to a value |
 | Functions | Names and notes for functions, what calls them and what they call |
 | Trace | Record what a thread does, line by line, with what it read and wrote |
 | Game speed | Make the clock of a program faster or slower, from 0.01 to 100 times |
 | Hotkeys | Keys for the next scan, pausing and game speed that work while the game is in front |
 | AI access | An MCP server through which an AI works on the same program and table. Off until you turn it on, with three levels of trust |
 
-The engine can also do the following, which the app has no page for yet: types and globals of objects, the classes of Unity games made with Mono, hotkeys of table entries, and comparing code with its file.
+The engine can also do the following, which the app has no page for yet: the classes of Unity games made with Mono, hotkeys of table entries, and comparing code with its file.
 
 ## Developing
 

@@ -196,6 +196,11 @@ fn objects_have_types_fields_and_globals() {
     let node = all.types.iter().find(|t| t.name == "Node").unwrap();
     assert!(node.way.is_some());
 
+    let add = ObjectDo::AddPlace { way: format!("{way}+10"), name: "next".into(), kind: "Pointer".into(), size: 8 };
+    ask(&engine, Request::Object(add));
+    let entry = status(&engine).entries.into_iter().find(|e| e.description == "next").expect("the new entry");
+    assert_eq!(entry.offsets.len(), 1);
+
     let wish = FindValue { way, kind: ValueType::Int, value: "4242".into(), levels: 2, within: None };
     let paths = reply!(FindValue, &engine, Request::FindValue(wish));
     assert!(paths.iter().any(|p| p.offsets == [0x10, 8]), "{paths:?}");

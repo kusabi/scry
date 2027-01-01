@@ -37,6 +37,16 @@ pub enum ObjectDo {
     RemoveGlobal {
         id: u64,
     },
+    /// A new entry of the table for a place in an object, or for the end of a path to a value.
+    AddPlace {
+        /// Such as `[game.exe+10]+8`.
+        way: String,
+        name: String,
+        /// One of `FIELD_TYPES`, or any that the table has.
+        kind: String,
+        /// In bytes, for text and bytes.
+        size: u32,
+    },
     /// Reads the program's code for the fixed pointers it uses, see `Request::Suggested`.
     Suggest,
 }

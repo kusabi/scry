@@ -30,6 +30,18 @@ const STYLES: [string, (e: EntryRow) => boolean, Partial<Style>][] = [
   ["Keep text as UTF-8", (e) => e.kind === "text", { utf16: false }],
 ];
 
+/** The way of an entry after so many of its offsets, the same in every run if it has one. */
+function wayOf(entry: EntryRow, offsets: number) {
+  // Counted from the entry it is in, which the way cannot say.
+  if (/^[+-]/.test(entry.base)) return entry.address ?? "";
+  return entry.offsets
+    .slice(0, offsets)
+    .reduce(
+      (way, o) => (o.startsWith("-") ? `[${way}]-${o.slice(1)}` : `[${way}]+${o}`),
+      entry.base,
+    );
+}
+
 export function AddressTable(props: {
   status: Status;
   act: Act;
@@ -349,6 +361,23 @@ export function AddressTable(props: {
           const { id, description, address, kind } = only;
           goTo({ page: "pointers", entry: id, name: description, address, kind });
         },
+      },
+      {
+        name: "Open object at entry",
+        disabled: !only?.address,
+        run: () => only && goTo({ page: "objects", way: wayOf(only, only.offsets.length) }),
+      },
+      {
+        name: "Open object that value points to",
+        disabled: !only?.address || !["int", "long"].includes(only.kind as string),
+        run: () => only && goTo({ page: "objects", way: `[${wayOf(only, only.offsets.length)}]` }),
+      },
+      {
+        // The one at the last pointer of its path.
+        name: "Open object that holds entry",
+        disabled: !only?.offsets.length,
+        run: () =>
+          only && goTo({ page: "objects", way: `[${wayOf(only, only.offsets.length - 1)}]` }),
       },
       {
         name: "Edit script",
