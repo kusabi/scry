@@ -16,7 +16,6 @@
   flex: none;
   width: calc(var(--digits) + 2 * var(--pad));
   color: var(--dim);
-  background: var(--back);
 }
 .editor .numbers span,
 .editor .colors > div {
