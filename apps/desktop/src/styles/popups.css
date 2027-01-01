@@ -44,3 +44,81 @@
   color: var(--bad);
   font-size: 0.9em;
 }
+.popup.settings {
+  flex-direction: row;
+  gap: 16px;
+}
+.settings > nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 130px;
+}
+.settings > nav > button {
+  background: none;
+  text-align: left;
+}
+.settings > nav > button:hover {
+  background: var(--hover);
+}
+.settings > nav > button[aria-current] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.settings > .section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.settings .scroll {
+  padding: var(--inset) var(--pad);
+  border-radius: var(--round);
+  background: var(--sheet);
+}
+.settings p {
+  margin: 0;
+  color: var(--dim);
+}
+.settings .scroll > p {
+  padding: 6px 0;
+}
+.settings .bar {
+  padding: 0;
+  border: 0;
+}
+.settings .segments > button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.choice {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 8px 0;
+  color: var(--text);
+  font-size: 13px;
+}
+.choice > input[type="radio"] {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.choice small,
+.deed span > small {
+  display: block;
+}
+.deed {
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  padding: 3px 0;
+}
+.deed .taken {
+  color: var(--bad);
+}

@@ -15,6 +15,7 @@ import { restartEngine } from "../tableFiles";
 import { TracePage } from "../trace/TracePage";
 import { useHandlers } from "../useHandlers";
 import { AddressTable } from "./AddressTable";
+import { GameSpeed } from "./GameSpeed";
 import { MenuBar } from "./MenuBar";
 import { Panes } from "./Panes";
 import { Results } from "./Results";
@@ -118,6 +119,15 @@ export function MainWindow() {
             A script waits for an answer
           </button>
         )}
+        {status?.ai && (
+          <button
+            type="button"
+            title="What it did is in the settings"
+            onClick={() => act(openSettings())}
+          >
+            An AI uses Scry, and may: {status.ai}
+          </button>
+        )}
         <Outdated onRestart={() => act(restartEngine())} />
         <button type="button" className="process" title="Ctrl+P" onClick={selectProcess}>
           <ProcessLabel status={status} />
@@ -153,7 +163,12 @@ export function MainWindow() {
                   onShowMemory={showMemory}
                 />
               }
-              right={<ScanForm status={status} act={act} />}
+              right={
+                <>
+                  <ScanForm status={status} act={act} />
+                  <GameSpeed speed={status.speed} running={attached} act={act} />
+                </>
+              }
             />
           </PageOf>
           <PageOf page="code" shown={page}>
@@ -230,6 +245,11 @@ function ProcessLabel({ status }: { status: Status | null }) {
     <>
       <i className={process.running ? (paused ? "dot paused" : "dot on") : "dot off"} />
       {process.name}
+      {process.running && status.speed.speed !== 1 && (
+        <span className="speed" title="Game speed, set on the page Table">
+          {status.speed.speed}x
+        </span>
+      )}
       <small>
         <span className="pid">PID {process.pid}, </span>
         {state}

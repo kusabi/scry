@@ -69,6 +69,15 @@ main {
   color: var(--on-accent);
   font-weight: 600;
 }
+/* Below the search, as high as what is in it. */
+.game-speed {
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+.speed {
+  color: var(--accent);
+  font-weight: 600;
+}
 .set-value {
   display: flex;
   align-items: center;

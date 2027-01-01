@@ -153,7 +153,7 @@ impl Session {
         if self.ai.level < needs {
             return Err(format!(
                 "refused: the user has set AI access to \"{}\", and this needs \"{}\". Only the user can change \
-                 that, in Scry: Edit > Settings > AI access. Tell them, and do not try to get around it",
+                 that, in Scry: File > Settings > AI access. Tell them, and do not try to get around it",
                 self.ai.level.name(),
                 needs.name()
             ));

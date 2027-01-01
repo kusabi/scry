@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { keysOf, type Listed, listCommands } from "../commands";
-import { closeWindow } from "../engine";
-import { loadSettings, NONE, onSettings, saveSettings, settings } from "../settings";
+import { keysOf, type Listed, listCommands } from "../../commands";
+import { loadSettings, NONE, onSettings, saveSettings, settings } from "../../settings";
 
 /** The keys a command has now: those the user chose, or those it came with. */
 const keysNow = (command: Listed) => {
@@ -9,7 +8,7 @@ const keysNow = (command: Listed) => {
   return chosen === undefined ? command.defaultKeys : chosen === NONE ? undefined : chosen;
 };
 
-export function Settings() {
+export function Shortcuts() {
   const [commands, setCommands] = useState<Listed[]>([]);
   const [filter, setFilter] = useState("");
   /** The command that waits for keys to be pressed. */
@@ -61,7 +60,7 @@ export function Settings() {
   };
 
   return (
-    <div className="popup">
+    <>
       {problem && (
         <span className="message" role="alert">
           {problem}
@@ -72,7 +71,6 @@ export function Settings() {
           {failed}
         </span>
       )}
-      <h2>Shortcuts</h2>
       <input
         aria-label="Filter commands"
         placeholder="Find a command"
@@ -112,11 +110,6 @@ export function Settings() {
           );
         })}
       </div>
-      <div className="buttons">
-        <button type="button" className="primary" onClick={closeWindow}>
-          Close
-        </button>
-      </div>
-    </div>
+    </>
   );
 }

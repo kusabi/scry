@@ -1,7 +1,7 @@
 /** The real app, engine and a practice program, used as a user would. */
 
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,6 +32,9 @@ after(async () => {
   if (main) await picture(main, "end");
   await main?.run(`__TAURI_INTERNALS__.invoke("stop_engine")`);
   for (const child of started) child.kill();
+  // Without a window nobody told the engine, and `just test-app` waits for as long as it runs.
+  const stop = "run -q -p scry-protocol --features client --example stop".split(" ");
+  if (!main) spawnSync("cargo", stop, { env, cwd: BUILT, stdio: "inherit", windowsHide: true });
 });
 function start(program: string, args: string[] = []) {
   const child = spawn(program, args, {

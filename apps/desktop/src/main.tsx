@@ -13,8 +13,8 @@ import { PointerPath } from "./popups/PointerPath";
 import { Processes } from "./popups/Processes";
 import { Question, ScriptBox } from "./popups/Question";
 import { Recovery } from "./popups/Recovery";
-import { Settings } from "./popups/Settings";
 import { SetValues } from "./popups/SetValues";
+import { Settings } from "./popups/settings/Settings";
 import { Unsaved } from "./popups/Unsaved";
 import "./style.css";
 

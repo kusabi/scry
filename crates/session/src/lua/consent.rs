@@ -301,7 +301,7 @@ impl Session {
             LuaRule::New if is_seen() => attempt.leave = Leave::For(code),
             LuaRule::Never => {
                 return Err("its Lua changes the game or the table, and by your settings that never runs. \
-                            \"Lua in cheats...\" in the Edit menu changes that"
+                            \"Lua in scripts\" in the settings changes that"
                     .into());
             }
             // No AI answers for the user, nor makes a window open while they play.

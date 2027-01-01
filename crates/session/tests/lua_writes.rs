@@ -140,7 +140,7 @@ fn the_setting_decides_when_to_ask() {
     assert!(!asks(&mut s, entry));
     s.consent.rule = LuaRule::Never;
     let error = turn(&mut s, entry, true).unwrap_err();
-    assert!(error.contains("Edit menu") && s.question().is_none() && !s.is_active(entry), "{error}");
+    assert!(error.contains("in the settings") && s.question().is_none() && !s.is_active(entry), "{error}");
     // What only reads runs all the same.
     let reads = add(&mut s, &lua(&format!("assert(readBytes(0x{at:X}, 1) == 1)"), ""));
     turn(&mut s, reads, true).unwrap();

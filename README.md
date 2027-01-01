@@ -16,8 +16,11 @@ A modern memory scanner and debugger. Scan and edit memory, run the scripts of t
 | Pointers | Find the pointers that lead to a value in every run |
 | Functions | Names and notes for functions, what calls them and what they call |
 | Trace | Record what a thread does, line by line, with what it read and wrote |
+| Game speed | Make the clock of a program faster or slower, from 0.01 to 100 times |
+| Hotkeys | Keys for the next scan, pausing and game speed that work while the game is in front |
+| AI access | An MCP server through which an AI works on the same program and table. Off until you turn it on, with three levels of trust |
 
-The engine can also do the following, which the app has no page for yet: types and globals of objects, the classes of Unity games made with Mono, game speed, hotkeys, comparing code with its file, and an MCP server through which an AI works on the same program and table.
+The engine can also do the following, which the app has no page for yet: types and globals of objects, the classes of Unity games made with Mono, hotkeys of table entries, and comparing code with its file.
 
 ## Developing
 
